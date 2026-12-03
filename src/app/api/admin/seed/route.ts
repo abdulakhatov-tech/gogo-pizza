@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { adminRoute } from "@/lib/admin-api";
+import { adminRoute, ensureRole } from "@/lib/admin-api";
 import { Category, Product } from "@/lib/models";
 
 // GoGo Pizza uchun namuna menyu. Narxlar taxminiy, admin paneldan o'zgartiriladi.
@@ -28,6 +28,7 @@ const SEED = [
 ] as const;
 
 export const POST = adminRoute(async () => {
+  await ensureRole("superadmin");
   if ((await Category.countDocuments()) > 0) {
     return NextResponse.json({ error: "Menyu bo'sh emas, namuna faqat bo'sh menyuga yuklanadi" }, { status: 400 });
   }

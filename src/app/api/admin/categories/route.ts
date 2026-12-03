@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { adminRoute } from "@/lib/admin-api";
+import { adminRoute, ensureRole } from "@/lib/admin-api";
 import { Category, Product } from "@/lib/models";
 import { categoryInput } from "@/lib/validators";
 
@@ -15,6 +15,7 @@ export const GET = adminRoute(async () => {
 });
 
 export const POST = adminRoute(async (req: Request) => {
+  await ensureRole("superadmin");
   const data = categoryInput.parse(await req.json());
   const count = await Category.countDocuments();
   const category = await Category.create({ ...data, sort: data.sort ?? count });

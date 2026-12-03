@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import { Category, getSettings, Product } from "@/lib/models";
+import { productImage } from "@/lib/img";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ export async function GET() {
             id: String(p._id),
             name: p.name,
             description: p.description,
-            image: p.imageId ? `/api/images/${p.imageId}` : null,
+            image: productImage({ imageUrl: p.imageUrl, imageId: p.imageId ? String(p.imageId) : null }, 600),
             sizes: p.sizes.map((s) => ({ label: s.label ?? "", price: s.price })),
           })),
       }))
