@@ -72,7 +72,7 @@ const orderSchema = new Schema(
   {
     number: { type: Number, required: true, unique: true },
     customer: {
-      tgId: { type: Number, required: true, index: true },
+      tgId: { type: Number, index: true },
       name: String,
       phone: String,
     },
@@ -85,6 +85,9 @@ const orderSchema = new Schema(
     deliveryFee: Number,
     total: Number,
     status: { type: String, enum: ORDER_STATUSES, default: "new", index: true },
+    source: { type: String, enum: ["telegram", "web"], default: "telegram" },
+    accessToken: { type: String, select: false },
+    ipHash: { type: String, index: true, select: false },
     history: [{ status: String, at: Date, by: String, _id: false }],
     adminMessageId: Number,
     adminChatId: Number,

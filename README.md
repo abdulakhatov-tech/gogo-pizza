@@ -70,7 +70,7 @@ npm run dev              # sayt: http://localhost:3000
 npm run bot:dev          # bot (polling rejimida, alohida terminalda)
 ```
 
-- Admin panel va menyuni brauzerda `localhost:3000` da ko'rsa bo'ladi. Buyurtma berish esa faqat Telegram ichida ishlaydi.
+- Admin panel va menyuni brauzerda `localhost:3000` da ko'rsa bo'ladi. Buyurtma berish ham to'g'ridan-to'g'ri saytda (Telegramsiz) ishlaydi.
 - Telegram Mini App faqat **https** manzilda ochiladi. Lokal sinash uchun tunnel ishlating (`cloudflared tunnel --url http://localhost:3000` yoki ngrok) va o'sha manzilni `APP_URL` ga yozing.
 - `bot:dev` webhook'ni o'chiradi. Keyin production'ga qaytish uchun admin paneldagi **Botni ulash** ni qayta bosing.
 
@@ -80,6 +80,7 @@ npm run bot:dev          # bot (polling rejimida, alohida terminalda)
 - Vercel Hobby'da kunlik hisobot belgilangan soat ichida (23:00–23:59 oralig'ida) keladi.
 - MongoDB bepul klasteri 512 MB. Bitta do'kon uchun bu yillarga yetadi: rasmlar brauzerda ~50–100 KB gacha siqib yuklanadi.
 - Atlas uzoq vaqt ishlatilmagan bepul klasterlarni to'xtatishi mumkin. Faol do'konda bu muammo emas.
+- **Saytdan (Telegramsiz) kelgan buyurtmalarda telefon raqami tasdiqlanmagan** (Telegram imzosi yo'q). Admin panelda ular `🌐 Sayt` deb belgilanadi — xodim buyurtmani qabul qilishdan oldin mijozga qo'ng'iroq qilib tasdiqlab olsin. `BOT_USERNAME` berilgan bo'lsa, mijoz "Buyurtma qabul qilindi" ekranidagi tugma orqali buyurtmasini o'z Telegram hisobiga bog'lab, holat xabarlarini bevosita olishi mumkin.
 
 ## Tuzilma
 

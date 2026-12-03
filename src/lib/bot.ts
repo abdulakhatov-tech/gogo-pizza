@@ -2,7 +2,8 @@ import { Bot, InlineKeyboard, InputFile } from "grammy";
 import path from "node:path";
 import { connectDB } from "./db";
 import { getSettings, ORDER_STATUSES, OrderStatus } from "./models";
-import { adminChatId, OrderError, updateOrderStatus } from "./orders";
+import { adminChatId, linkWebOrder, OrderError, updateOrderStatus } from "./orders";
+import { som, STATUS_LABEL } from "./format";
 import { getStats, statsText } from "./stats";
 
 let _bot: Bot | null = null;
@@ -29,6 +30,23 @@ export function getBot() {
 
   bot.command("start", async (ctx) => {
     if (ctx.chat.type !== "private") return;
+
+    // Saytdan berilgan buyurtmani shu hisobga bog'lash: /start o_<id>_<token>
+    const payload = typeof ctx.match === "string" ? ctx.match.match(/^o_([a-f0-9]{24})_([a-f0-9]{16})$/) : null;
+    if (payload && ctx.from) {
+      const linked = await linkWebOrder(payload[1], payload[2], ctx.from.id);
+      if (linked) {
+        await ctx.reply(
+          `✅ Buyurtma #${linked.number} Telegram'ingizga ulandi.\n` +
+            `Jami: ${som(linked.total ?? 0)}\n` +
+            `Holat: ${STATUS_LABEL[linked.status]}\n\n` +
+            `Holat o'zgarganda shu yerga xabar beramiz.`,
+          { reply_markup: menuKb() },
+        );
+        return;
+      }
+    }
+
     const s = await getSettings();
     const caption =
       `🍕 ${s.shopName}\n🔥 ${s.slogan}\n\n` +

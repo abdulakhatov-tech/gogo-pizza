@@ -10,7 +10,7 @@ interface Product { id: string; name: string; description: string; image: string
 interface CategoryT { id: string; name: string; emoji: string; products: Product[] }
 interface Shop {
   name: string; slogan: string; phone: string; address: string; workHours: string;
-  deliveryFee: number; minOrder: number; isOpen: boolean;
+  deliveryFee: number; minOrder: number; isOpen: boolean; botUsername: string | null;
 }
 interface CartLine { productId: string; sizeIndex: number; qty: number }
 interface MyOrder {
@@ -21,11 +21,33 @@ type View = "menu" | "cart" | "checkout" | "done" | "orders";
 type Payment = "cash" | "click" | "card";
 
 const CART_KEY = "gg_cart_v1";
+const PROFILE_KEY = "gg_profile_v1";
+const WEB_ORDERS_KEY = "gg_web_orders_v1";
+
+interface Profile { name?: string; phone?: string; address?: string }
+interface WebOrderRef { id: string; token: string }
+
 const loadCart = (): CartLine[] => {
   try { return JSON.parse(localStorage.getItem(CART_KEY) ?? "[]"); } catch { return []; }
 };
 const saveCart = (c: CartLine[]) => {
   try { localStorage.setItem(CART_KEY, JSON.stringify(c)); } catch { /* storage yo'q bo'lishi mumkin */ }
+};
+
+const loadProfile = (): Profile => {
+  try { return JSON.parse(localStorage.getItem(PROFILE_KEY) ?? "{}"); } catch { return {}; }
+};
+const saveProfile = (p: Profile) => {
+  try { localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); } catch { /* storage yo'q bo'lishi mumkin */ }
+};
+const loadWebOrders = (): WebOrderRef[] => {
+  try { return JSON.parse(localStorage.getItem(WEB_ORDERS_KEY) ?? "[]"); } catch { return []; }
+};
+const saveWebOrder = (ref: WebOrderRef) => {
+  try {
+    const arr = loadWebOrders().filter((r) => r.id !== ref.id);
+    localStorage.setItem(WEB_ORDERS_KEY, JSON.stringify([ref, ...arr].slice(0, 10)));
+  } catch { /* storage yo'q bo'lishi mumkin */ }
 };
 
 export default function MiniApp() {
@@ -48,8 +70,9 @@ export default function MiniApp() {
   const [payment, setPayment] = useState<Payment>("cash");
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
-  const [placed, setPlaced] = useState<{ number: number; total: number } | null>(null);
+  const [placed, setPlaced] = useState<{ id: string; number: number; total: number; token?: string } | null>(null);
   const [myOrders, setMyOrders] = useState<MyOrder[] | null>(null);
+  const [hasWebOrders, setHasWebOrders] = useState(false);
 
   // ---------- Boshlash ----------
   useEffect(() => {
@@ -84,6 +107,13 @@ export default function MiniApp() {
           if (d?.orders) setMyOrders(d.orders);
         })
         .catch(() => {});
+    } else {
+      // Telegramsiz (brauzerda): oldingi ma'lumotlarni va buyurtmalar bor-yo'qligini localStorage'dan olamiz
+      const p = loadProfile();
+      if (p.name) setName(p.name);
+      if (p.phone) setPhone(p.phone);
+      if (p.address) setAddress(p.address);
+      setHasWebOrders(loadWebOrders().length > 0);
     }
   }, []);
 
@@ -139,18 +169,17 @@ export default function MiniApp() {
   // ---------- Buyurtma yuborish ----------
   const submit = useCallback(async () => {
     setFormError("");
-    if (!tg) return setFormError("Buyurtma berish uchun menyuni Telegram bot ichida oching.");
     if (!name.trim()) return setFormError("Ismingizni kiriting");
     if (phone.replace(/\D/g, "").length < 9) return setFormError("Telefon raqamingizni to'liq kiriting");
     if (type === "delivery" && address.trim().length < 3) return setFormError("Yetkazib berish manzilini kiriting");
     if (belowMin) return setFormError(`Minimal buyurtma: ${som(shop!.minOrder)}`);
 
     setSubmitting(true);
-    tg.MainButton.showProgress();
+    tg?.MainButton.showProgress();
     try {
       const res = await fetch("/api/orders", {
         method: "POST",
-        headers: { "content-type": "application/json", "x-telegram-init-data": tg.initData },
+        headers: { "content-type": "application/json", ...(tg ? { "x-telegram-init-data": tg.initData } : {}) },
         body: JSON.stringify({
           items: lines.map((l) => ({ productId: l.productId, sizeIndex: l.sizeIndex, qty: l.qty })),
           name, phone, type, payment,
@@ -160,25 +189,40 @@ export default function MiniApp() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Xatolik");
-      tg.HapticFeedback?.notificationOccurred("success");
-      setPlaced({ number: data.number, total: data.total });
+      tg?.HapticFeedback?.notificationOccurred("success");
+      setPlaced({ id: data.id, number: data.number, total: data.total, token: data.token });
+      if (!tg && data.token) {
+        saveWebOrder({ id: data.id, token: data.token });
+        saveProfile({ name, phone, address });
+        setHasWebOrders(true);
+      }
       setCart([]);
       setComment("");
       setView("done");
       setMyOrders(null);
     } catch (e) {
-      tg.HapticFeedback?.notificationOccurred("error");
+      tg?.HapticFeedback?.notificationOccurred("error");
       setFormError(e instanceof Error ? e.message : "Xatolik yuz berdi");
     } finally {
       setSubmitting(false);
-      tg.MainButton.hideProgress();
+      tg?.MainButton.hideProgress();
     }
   }, [tg, name, phone, type, address, comment, payment, lines, belowMin, shop]);
 
   const loadMyOrders = useCallback(async () => {
-    if (!tg) return;
-    const r = await fetch("/api/orders/mine", { headers: { "x-telegram-init-data": tg.initData } });
-    if (r.ok) setMyOrders((await r.json()).orders);
+    if (tg) {
+      const r = await fetch("/api/orders/mine", { headers: { "x-telegram-init-data": tg.initData } });
+      if (r.ok) setMyOrders((await r.json()).orders);
+    } else {
+      const refs = loadWebOrders();
+      if (refs.length === 0) { setMyOrders([]); return; }
+      const r = await fetch("/api/orders/track", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ orders: refs }),
+      });
+      if (r.ok) setMyOrders((await r.json()).orders);
+    }
   }, [tg]);
 
   // ---------- Telegram MainButton / BackButton ----------
@@ -254,7 +298,7 @@ export default function MiniApp() {
     <div className={`mx-auto w-full max-w-6xl ${tg ? "pb-6" : "pb-28"}`}>
       {view === "menu" && (
         <>
-          <Header shop={shop} onOrders={tg ? () => setView("orders") : undefined} hasOrders={!!myOrders?.length} />
+          <Header shop={shop} onOrders={() => setView("orders")} hasOrders={!!myOrders?.length || hasWebOrders} />
           <nav className="sticky top-0 z-20 border-b border-line bg-ink/95 backdrop-blur">
             <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-3 md:px-6">
               {categories.map((c) => (
@@ -402,9 +446,11 @@ export default function MiniApp() {
           <Totals itemsTotal={itemsTotal} deliveryFee={deliveryFee} total={total} />
           {formError && <p className="mt-3 rounded-xl bg-red-500/15 p-3 text-sm text-red-300">{formError}</p>}
           {!tg && (
-            <p className="mt-3 rounded-xl bg-gold/10 p-3 text-sm text-gold">
-              Buyurtma berish uchun menyuni Telegram bot ichida oching.
-            </p>
+            <FallbackButton
+              label={submitting ? "Yuborilmoqda..." : `Buyurtma berish · ${som(total)}`}
+              onClick={submit}
+              disabled={submitting}
+            />
           )}
         </Page>
       )}
@@ -415,9 +461,25 @@ export default function MiniApp() {
           <h1 className="text-2xl font-extrabold">Buyurtma #{placed.number} qabul qilindi!</h1>
           <p className="mt-2 text-muted">Jami: <span className="font-bold text-gold">{som(placed.total)}</span></p>
           <p className="mt-4 max-w-xs text-sm text-muted">
-            Operator tez orada tasdiqlaydi. Holat o&apos;zgarganda Telegram orqali xabar beramiz.
+            {tg
+              ? "Operator tez orada tasdiqlaydi. Holat o'zgarganda Telegram orqali xabar beramiz."
+              : "Operator tez orada siz bilan bog'lanadi. Holatni shu sahifadagi \"Buyurtmalarim\" bo'limida kuzatishingiz mumkin."}
           </p>
+          {!tg && placed.token && shop.botUsername && (
+            <a
+              href={`https://t.me/${shop.botUsername}?start=o_${placed.id}_${placed.token}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-6 inline-block rounded-2xl px-6 py-3 font-semibold text-white"
+              style={{ backgroundColor: "#2AABEE" }}
+            >
+              📲 Holatni Telegram&apos;da kuzatish
+            </a>
+          )}
           <button onClick={() => setView("orders")} className="mt-6 text-sm font-semibold text-brand">Buyurtmalarim →</button>
+          {!tg && (
+            <button onClick={() => setView("menu")} className="mt-3 text-sm font-semibold text-muted">Menyuga qaytish</button>
+          )}
         </div>
       )}
 
@@ -695,10 +757,10 @@ function Centered({ emoji, text, action }: { emoji: string; text: string; action
   );
 }
 
-function FallbackButton({ label, onClick }: { label: string; onClick: () => void }) {
+function FallbackButton({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) {
   return (
     <div className="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-ink via-ink to-transparent p-4 pt-8">
-      <button onClick={onClick} className="animate-pop mx-auto block w-full max-w-md rounded-2xl bg-brand py-4 font-bold shadow-lg shadow-brand/30 active:bg-brand-dark">
+      <button onClick={onClick} disabled={disabled} className="animate-pop mx-auto block w-full max-w-md rounded-2xl bg-brand py-4 font-bold shadow-lg shadow-brand/30 active:bg-brand-dark disabled:opacity-60">
         {label}
       </button>
     </div>
