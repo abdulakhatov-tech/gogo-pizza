@@ -48,6 +48,9 @@ export default async function Home() {
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_80%_at_50%_-10%,rgba(255,107,0,0.25),transparent_70%)]" />
         <div className="pointer-events-none absolute -left-24 top-40 h-72 w-72 rounded-full bg-brand/10 blur-3xl" />
         <div className="pointer-events-none absolute -right-24 top-20 h-72 w-72 rounded-full bg-gold/10 blur-3xl" />
+        <span className="animate-float pointer-events-none absolute left-[7%] top-24 hidden select-none text-5xl opacity-20 md:block">🍕</span>
+        <span className="animate-float pointer-events-none absolute right-[9%] top-40 hidden select-none text-4xl opacity-20 md:block" style={{ animationDelay: "1.6s" }}>🍔</span>
+        <span className="animate-float pointer-events-none absolute left-[16%] bottom-16 hidden select-none text-3xl opacity-15 lg:block" style={{ animationDelay: "3s" }}>🌯</span>
 
         <div className="relative mx-auto flex max-w-3xl flex-col items-center px-6 pb-14 pt-16 text-center md:pt-24">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -96,8 +99,8 @@ export default async function Home() {
       <section className="mx-auto max-w-5xl px-6 pb-4">
         <div className="grid gap-4 sm:grid-cols-3">
           {FEATURES.map((f) => (
-            <div key={f.title} className="rounded-2xl border border-line bg-card p-5 text-center sm:text-left">
-              <div className="text-3xl">{f.icon}</div>
+            <div key={f.title} className="group rounded-2xl border border-line bg-card p-5 text-center transition duration-200 hover:-translate-y-1 hover:border-brand/40 hover:shadow-xl hover:shadow-black/30 sm:text-left">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand/15 text-2xl sm:mx-0">{f.icon}</div>
               <h3 className="mt-3 text-base font-bold">{f.title}</h3>
               <p className="mt-1 text-sm text-muted">{f.text}</p>
             </div>
