@@ -1,5 +1,6 @@
 import { Api, InlineKeyboard } from "grammy";
 import { Types } from "mongoose";
+import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { connectDB } from "./db";
 import {
@@ -43,11 +44,40 @@ export type OrderInput = z.infer<typeof orderInputSchema>;
 
 export class OrderError extends Error {}
 
-export async function createOrder(user: TgUser, input: OrderInput) {
+// Saytdan kelgan buyurtmalar uchun suiiste'molga qarshi cheklovlar
+const WEB_ACTIVE_STATUSES: OrderStatus[] = ["new", "accepted", "ready", "on_way"];
+
+async function checkWebLimits(phone: string, ipHash?: string) {
+  // 10 daqiqada bitta IP'dan ko'pi bilan 3 ta buyurtma
+  if (ipHash) {
+    const since = new Date(Date.now() - 10 * 60 * 1000);
+    const recent = await Order.countDocuments({ ipHash, createdAt: { $gte: since } });
+    if (recent >= 3) {
+      throw new OrderError("Juda ko'p buyurtma. Iltimos, birozdan keyin urinib ko'ring yoki qo'ng'iroq qiling.");
+    }
+  }
+  // Bitta raqamda ko'pi bilan 3 ta faol buyurtma (oxirgi 9 raqam bo'yicha)
+  const last9 = phone.replace(/\D/g, "").slice(-9);
+  if (last9) {
+    const active = await Order.countDocuments({
+      "customer.phone": new RegExp(last9 + "$"),
+      status: { $in: WEB_ACTIVE_STATUSES },
+    });
+    if (active >= 3) {
+      throw new OrderError("Bu raqamda bir nechta faol buyurtma bor. Iltimos, operator bilan bog'laning.");
+    }
+  }
+}
+
+export async function createOrder(user: TgUser | null, input: OrderInput, meta: { ip?: string } = {}) {
   await connectDB();
   const settings = await getSettings();
   if (!settings.isOpen) throw new OrderError("Hozir buyurtma qabul qilinmayapti. Ish vaqti: " + settings.workHours);
   if (input.type === "delivery" && !input.address) throw new OrderError("Yetkazib berish manzilini kiriting");
+
+  const isWeb = user === null;
+  const ipHash = meta.ip ? createHash("sha256").update(meta.ip).digest("hex").slice(0, 32) : undefined;
+  if (isWeb) await checkWebLimits(input.phone, ipHash);
 
   // Narxlar mijozdan emas, bazadan olinadi
   const ids = [...new Set(input.items.map((i) => i.productId))];
@@ -68,9 +98,10 @@ export async function createOrder(user: TgUser, input: OrderInput) {
   }
   const deliveryFee = input.type === "delivery" ? settings.deliveryFee : 0;
 
+  const accessToken = isWeb ? randomBytes(8).toString("hex") : undefined;
   const order = await Order.create({
     number: await nextOrderNumber(),
-    customer: { tgId: user.id, name: input.name, phone: input.phone },
+    customer: { tgId: user?.id, name: input.name, phone: input.phone },
     items,
     type: input.type,
     address: input.type === "delivery" ? input.address : undefined,
@@ -80,26 +111,45 @@ export async function createOrder(user: TgUser, input: OrderInput) {
     deliveryFee,
     total: itemsTotal + deliveryFee,
     status: "new",
+    source: isWeb ? "web" : "telegram",
+    accessToken,
+    ipHash,
     history: [{ status: "new", at: new Date(), by: "mijoz" }],
   });
 
-  await Customer.updateOne(
-    { tgId: user.id },
-    {
-      $set: {
-        name: input.name,
-        username: user.username,
-        phone: input.phone,
-        ...(input.address ? { lastAddress: input.address } : {}),
+  if (user) {
+    await Customer.updateOne(
+      { tgId: user.id },
+      {
+        $set: {
+          name: input.name,
+          username: user.username,
+          phone: input.phone,
+          ...(input.address ? { lastAddress: input.address } : {}),
+        },
+        $inc: { ordersCount: 1 },
       },
-      $inc: { ordersCount: 1 },
-    },
-    { upsert: true },
-  );
+      { upsert: true },
+    );
+  }
 
   // Xabarlar yuborilmasa ham buyurtma saqlanib qoladi
-  await Promise.allSettled([notifyAdminNew(order.toObject() as OrderDoc), notifyCustomerNew(order.toObject() as OrderDoc)]);
-  return order;
+  const obj = order.toObject() as OrderDoc;
+  const tasks: Promise<unknown>[] = [notifyAdminNew(obj)];
+  if (obj.customer?.tgId) tasks.push(notifyCustomerNew(obj));
+  await Promise.allSettled(tasks);
+  return { order, accessToken };
+}
+
+/** Saytdan berilgan buyurtmani keyinroq Telegram hisobiga bog'lash */
+export async function linkWebOrder(orderId: string, token: string, tgId: number) {
+  if (!Types.ObjectId.isValid(orderId)) return null;
+  await connectDB();
+  return (await Order.findOneAndUpdate(
+    { _id: orderId, accessToken: token, source: "web" },
+    { "customer.tgId": tgId },
+    { new: true, lean: true },
+  )) as OrderDoc | null;
 }
 
 // ---------- Admin guruh uchun karta ----------
@@ -108,7 +158,7 @@ export function adminOrderText(o: OrderDoc) {
     (i) => `• ${i.name}${i.size ? ` (${i.size})` : ""} × ${i.qty} = ${som((i.price ?? 0) * (i.qty ?? 0))}`,
   );
   return [
-    `🧾 Buyurtma #${o.number}  •  ${formatTime(o.createdAt)}`,
+    `🧾 Buyurtma #${o.number}  •  ${formatTime(o.createdAt)}${o.source === "web" ? "  •  🌐 Sayt" : ""}`,
     `👤 ${o.customer?.name} — ${o.customer?.phone}`,
     o.type === "delivery" ? `🚗 Yetkazib berish: ${o.address}` : "🏃 Olib ketish",
     `💰 ${PAYMENT_LABEL[o.payment]}`,
@@ -145,8 +195,9 @@ async function notifyAdminNew(o: OrderDoc) {
 }
 
 async function notifyCustomerNew(o: OrderDoc) {
+  if (!o.customer?.tgId) return;
   await tgApi().sendMessage(
-    o.customer!.tgId,
+    o.customer.tgId,
     `✅ Buyurtmangiz #${o.number} qabul qilindi!\nJami: ${som(o.total ?? 0)}\n\nOperator tez orada tasdiqlaydi. Holat o'zgarganda sizga xabar beramiz.`,
   );
 }
@@ -184,10 +235,10 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus, by
     );
   }
   const msg = CUSTOMER_MSG[status];
-  if (msg) {
+  if (msg && updated.customer?.tgId) {
     const settings = await getSettings();
     const extra = status === "cancelled" ? `\nSavollar bo'lsa: ${settings.phone}` : "";
-    tasks.push(api.sendMessage(updated.customer!.tgId, `Buyurtma #${updated.number}: ${msg}${extra}`));
+    tasks.push(api.sendMessage(updated.customer.tgId, `Buyurtma #${updated.number}: ${msg}${extra}`));
   }
   await Promise.allSettled(tasks);
   return updated;

@@ -7,6 +7,7 @@ import { formatTime, nextStatuses, PAYMENT_LABEL, som, STATUS_LABEL } from "@/li
 
 interface Order {
   _id: string; number: number; status: string; type: "delivery" | "pickup";
+  source?: "telegram" | "web";
   customer: { name: string; phone: string; tgId: number };
   items: { name: string; size: string; price: number; qty: number }[];
   address?: string; comment?: string; payment: string;
@@ -125,7 +126,10 @@ export default function OrdersPage() {
           <Card key={o._id} className={`border-2 ${STATUS_STYLE[o.status]}`}>
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="text-lg font-extrabold">#{o.number}</div>
+                <div className="flex items-center gap-2">
+                  <span className="text-lg font-extrabold">#{o.number}</span>
+                  <span className="text-xs text-muted">{o.source === "web" ? "🌐 Sayt" : "✈️ Telegram"}</span>
+                </div>
                 <div className="text-xs text-muted">{formatTime(o.createdAt)}</div>
               </div>
               <span className="rounded-full bg-card-2 px-3 py-1 text-xs font-semibold">{STATUS_LABEL[o.status]}</span>
