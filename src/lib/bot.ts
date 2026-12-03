@@ -1,4 +1,4 @@
-import { Bot, InlineKeyboard, InputFile } from "grammy";
+import { Bot, InputFile } from "grammy";
 import path from "node:path";
 import { connectDB } from "./db";
 import { getSettings, ORDER_STATUSES, OrderStatus } from "./models";
@@ -20,7 +20,9 @@ export function getBot() {
   if (!token) throw new Error("BOT_TOKEN sozlanmagan");
   const bot = new Bot(token);
 
-  const menuKb = () => new InlineKeyboard().webApp("🍕 Menyuni ochish", `${appUrl()}/app`);
+  // Eski (boshqa ilova qoldirgan) pastki tugmalar panelini tozalaymiz.
+  // Menyu doimiy "🍕 Menyu" tugmasi (setChatMenuButton) orqali ochiladi.
+  const clearKb = { remove_keyboard: true as const };
   const isAdminChat = async (chatId: number) => chatId === (await adminChatId());
 
   bot.use(async (_ctx, next) => {
@@ -41,7 +43,7 @@ export function getBot() {
             `Jami: ${som(linked.total ?? 0)}\n` +
             `Holat: ${STATUS_LABEL[linked.status]}\n\n` +
             `Holat o'zgarganda shu yerga xabar beramiz.`,
-          { reply_markup: menuKb() },
+          { reply_markup: clearKb },
         );
         return;
       }
@@ -50,16 +52,16 @@ export function getBot() {
     const s = await getSettings();
     const caption =
       `🍕 ${s.shopName}\n🔥 ${s.slogan}\n\n` +
-      `Assalomu alaykum, ${ctx.from?.first_name}! Menyuni ochib, bir necha bosishda buyurtma bering 👇\n\n` +
+      `Assalomu alaykum, ${ctx.from?.first_name}! Pastdagi «🍕 Menyu» tugmasi orqali menyuni oching va bir necha bosishda buyurtma bering 👇\n\n` +
       `🚗 Yetkazib berish yoki 🏃 olib ketish — o'zingizga qulayini tanlang.\n\n` +
       `🕙 Ish vaqti: ${s.workHours}\n📍 ${s.address}\n📞 ${s.phone}`;
     try {
       await ctx.replyWithPhoto(new InputFile(path.join(process.cwd(), "public", "logo.png")), {
         caption,
-        reply_markup: menuKb(),
+        reply_markup: clearKb,
       });
     } catch {
-      await ctx.reply(caption, { reply_markup: menuKb() });
+      await ctx.reply(caption, { reply_markup: clearKb });
     }
   });
 
@@ -89,7 +91,7 @@ export function getBot() {
 
   bot.on("message", async (ctx) => {
     if (ctx.chat.type !== "private") return;
-    await ctx.reply("Buyurtma berish uchun menyuni oching 👇", { reply_markup: menuKb() });
+    await ctx.reply("Buyurtma berish uchun pastdagi «🍕 Menyu» tugmasini bosing 👇", { reply_markup: clearKb });
   });
 
   bot.catch((err) => console.error("Bot xatosi:", err.error));
