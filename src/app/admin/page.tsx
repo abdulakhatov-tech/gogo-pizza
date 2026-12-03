@@ -61,6 +61,12 @@ export default function OrdersPage() {
   useEffect(() => {
     try { if (localStorage.getItem("gg_admin_sound") === "1") setSound(true); } catch { /* storage yo'q */ }
   }, []);
+
+  // Telegram xabaridagi "Panelda ochish" havolasidan kelganda (/admin?q=123) shu buyurtmani ko'rsatamiz
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (q) { setQuery(q); setScope("all"); }
+  }, []);
   const toggleSound = () =>
     setSound((s) => {
       const next = !s;

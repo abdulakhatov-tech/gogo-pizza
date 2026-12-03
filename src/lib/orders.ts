@@ -188,9 +188,22 @@ const BUTTON_LABEL: Record<string, string> = {
   cancelled: "❌ Bekor",
 };
 
+/** APP_URL to'g'ri bo'lsa admin panel manzili, aks holda null */
+function panelBase(): string | null {
+  const u = (process.env.APP_URL || "").replace(/\/$/, "");
+  return u.startsWith("https://") ? u : null;
+}
+
 export function adminOrderKeyboard(o: OrderDoc) {
   const kb = new InlineKeyboard();
-  for (const s of nextStatuses(o.status, o.type)) kb.text(BUTTON_LABEL[s], `st:${o._id}:${s}`);
+  const actions = nextStatuses(o.status, o.type);
+  for (const s of actions) kb.text(BUTTON_LABEL[s], `st:${o._id}:${s}`);
+  // Har bir buyurtmada to'g'ridan-to'g'ri admin panelda shu buyurtmani ochadigan havola
+  const base = panelBase();
+  if (base) {
+    if (actions.length) kb.row();
+    kb.url("🖥 Panelda ochish", `${base}/admin?q=${o.number}`);
+  }
   return kb;
 }
 
