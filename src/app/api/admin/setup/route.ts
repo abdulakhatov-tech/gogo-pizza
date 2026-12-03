@@ -15,7 +15,9 @@ export const POST = adminRoute(async () => {
     allowed_updates: ["message", "callback_query"],
     drop_pending_updates: true,
   });
-  await api.setChatMenuButton({ menu_button: { type: "web_app", text: "🍕 Menyu", web_app: { url: `${url}/app` } } });
+  // Mini App (web_app) menyu tugmasi Telegram keshida eski sahifani ushlab qolib 404 berardi.
+  // Shuning uchun uni olib tashlaymiz — menyu /start dagi brauzer havola tugmasi orqali ochiladi.
+  await api.setChatMenuButton({ menu_button: { type: "default" } });
   await api.setMyCommands([{ command: "start", description: "Botni ishga tushirish" }]);
   await api.setMyCommands(
     [

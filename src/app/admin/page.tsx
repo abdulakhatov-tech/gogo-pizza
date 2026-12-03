@@ -31,21 +31,39 @@ const STATUS_STYLE: Record<string, string> = {
   cancelled: "border-line opacity-50",
 };
 
-/** Yangi buyurtma kelganda qisqa signal (brauzer ruxsat bergan bo'lsa) */
-function beep() {
+// Bitta AudioContext'ni qayta ishlatamiz — foydalanuvchi bir marta bosgach "ochiladi"
+// va keyin har qanday yangi buyurtmada ishonchli ishlaydi (brauzer avtopley cheklovi).
+let audioCtx: AudioContext | null = null;
+function getCtx(): AudioContext | null {
   try {
-    const ctx = new AudioContext();
-    [0, 0.18].forEach((t) => {
+    const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    audioCtx ??= new AC();
+    if (audioCtx.state === "suspended") void audioCtx.resume();
+    return audioCtx;
+  } catch { return null; }
+}
+
+/** Uch tovushli ohang. repeat — necha marta takrorlanadi (yangi buyurtma = 2). */
+function chime(repeat = 1) {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const notes = [880, 1046.5, 1318.5]; // A5 · C6 · E6
+  for (let r = 0; r < repeat; r++) {
+    notes.forEach((f, i) => {
+      const t = now + r * 0.85 + i * 0.16;
       const o = ctx.createOscillator();
       const g = ctx.createGain();
-      o.frequency.value = 880;
-      g.gain.setValueAtTime(0.25, ctx.currentTime + t);
-      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.15);
+      o.type = "sine";
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.4, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
       o.connect(g).connect(ctx.destination);
-      o.start(ctx.currentTime + t);
-      o.stop(ctx.currentTime + t + 0.16);
+      o.start(t);
+      o.stop(t + 0.2);
     });
-  } catch { /* ovoz o'chirilgan */ }
+  }
 }
 
 export default function OrdersPage() {
@@ -61,11 +79,28 @@ export default function OrdersPage() {
   useEffect(() => {
     try { if (localStorage.getItem("gg_admin_sound") === "1") setSound(true); } catch { /* storage yo'q */ }
   }, []);
+
+  // Telegram xabaridagi "Panelda ochish" havolasidan kelganda (/admin?q=123) shu buyurtmani ko'rsatamiz
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (q) { setQuery(q); setScope("all"); }
+  }, []);
+
+  // Brauzer avtopley cheklovi: birinchi bosish/tugma bosilganda ovozni "ochamiz"
+  useEffect(() => {
+    const unlock = () => getCtx();
+    window.addEventListener("pointerdown", unlock, { once: true });
+    window.addEventListener("keydown", unlock, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
   const toggleSound = () =>
     setSound((s) => {
       const next = !s;
       try { localStorage.setItem("gg_admin_sound", next ? "1" : "0"); } catch { /* storage yo'q */ }
-      if (next) beep();
+      if (next) chime(1);
       return next;
     });
 
@@ -73,7 +108,7 @@ export default function OrdersPage() {
     try {
       const { orders } = await api<{ orders: Order[] }>(`/api/admin/orders?scope=${scope}`);
       const newIds = orders.filter((o) => o.status === "new").map((o) => o._id);
-      if (known.current && sound && newIds.some((id) => !known.current!.has(id))) beep();
+      if (known.current && sound && newIds.some((id) => !known.current!.has(id))) chime(2);
       known.current = new Set([...(known.current ?? []), ...newIds]);
       setOrders(orders);
       setError("");
@@ -114,6 +149,11 @@ export default function OrdersPage() {
     (digits.length > 0 && o.customer.phone.replace(/\D/g, "").includes(digits)),
   );
   const revenue = shown.filter((o) => o.status !== "cancelled").reduce((s, o) => s + o.total, 0);
+
+  // Brauzer yorlig'ida yangi buyurtmalar soni — admin boshqa tabda bo'lsa ham ko'radi
+  useEffect(() => {
+    document.title = newCount > 0 ? `🔴 (${newCount}) Yangi buyurtma` : "Buyurtmalar — GoGo Pizza";
+  }, [newCount]);
 
   return (
     <div>

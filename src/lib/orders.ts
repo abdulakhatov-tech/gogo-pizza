@@ -188,9 +188,22 @@ const BUTTON_LABEL: Record<string, string> = {
   cancelled: "❌ Bekor",
 };
 
+/** APP_URL to'g'ri bo'lsa admin panel manzili, aks holda null */
+function panelBase(): string | null {
+  const u = (process.env.APP_URL || "").replace(/\/$/, "");
+  return u.startsWith("https://") ? u : null;
+}
+
 export function adminOrderKeyboard(o: OrderDoc) {
   const kb = new InlineKeyboard();
-  for (const s of nextStatuses(o.status, o.type)) kb.text(BUTTON_LABEL[s], `st:${o._id}:${s}`);
+  const actions = nextStatuses(o.status, o.type);
+  for (const s of actions) kb.text(BUTTON_LABEL[s], `st:${o._id}:${s}`);
+  // Har bir buyurtmada to'g'ridan-to'g'ri admin panelda shu buyurtmani ochadigan havola
+  const base = panelBase();
+  if (base) {
+    if (actions.length) kb.row();
+    kb.url("🖥 Panelda ochish", `${base}/admin?q=${o.number}`);
+  }
   return kb;
 }
 
@@ -201,21 +214,40 @@ async function notifyAdminNew(o: OrderDoc) {
   await Order.updateOne({ _id: o._id }, { adminMessageId: msg.message_id, adminChatId: chatId });
 }
 
-async function notifyCustomerNew(o: OrderDoc) {
-  if (!o.customer?.tgId) return;
-  await tgApi().sendMessage(
-    o.customer.tgId,
-    `✅ Buyurtmangiz #${o.number} qabul qilindi!\nJami: ${som(o.total ?? 0)}\n\nOperator tez orada tasdiqlaydi. Holat o'zgarganda sizga xabar beramiz.`,
+/** HTML parse_mode uchun xavfsiz qilish */
+function esc(s: string) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/** Mijozga boradigan chiroyli "qabul qilindi" cheki */
+function customerReceipt(o: OrderDoc) {
+  const lines = o.items.map(
+    (i) => `• ${esc(i.name ?? "")}${i.size ? ` (${esc(i.size)})` : ""} × ${i.qty} — ${som((i.price ?? 0) * (i.qty ?? 0))}`,
+  );
+  const where = o.type === "delivery" ? "🚗 Yetkazib berish" : "🏃 Olib ketish";
+  return (
+    `✅ <b>Buyurtmangiz qabul qilindi!</b>\n` +
+    `🧾 Buyurtma <b>#${o.number}</b>\n` +
+    `\n${lines.join("\n")}` +
+    (o.deliveryFee ? `\n• Yetkazib berish — ${som(o.deliveryFee)}` : "") +
+    `\n\n💰 Jami: <b>${som(o.total ?? 0)}</b>` +
+    `\n${where}` +
+    `\n\n⏳ Operator tez orada tasdiqlaydi. Har bir bosqichda sizga xabar beramiz.`
   );
 }
 
+async function notifyCustomerNew(o: OrderDoc) {
+  if (!o.customer?.tgId) return;
+  await tgApi().sendMessage(o.customer.tgId, customerReceipt(o), { parse_mode: "HTML" });
+}
+
 // ---------- Holatni o'zgartirish (bot tugmasi va admin panel uchun umumiy) ----------
-const CUSTOMER_MSG: Partial<Record<OrderStatus, string>> = {
-  accepted: "👨‍🍳 Buyurtmangiz tasdiqlandi va tayyorlanmoqda.",
-  ready: "✅ Buyurtmangiz tayyor!",
-  on_way: "🚗 Kuryer yo'lga chiqdi, tez orada yetib boradi.",
-  done: "📦 Buyurtma topshirildi. Yoqimli ishtaha! 🍕",
-  cancelled: "❌ Afsuski, buyurtmangiz bekor qilindi.",
+const CUSTOMER_STATUS: Partial<Record<OrderStatus, { emoji: string; title: string; body: string }>> = {
+  accepted: { emoji: "👨‍🍳", title: "Qabul qilindi", body: "Buyurtmangiz tasdiqlandi va tayyorlanmoqda." },
+  ready: { emoji: "✅", title: "Tayyor", body: "Buyurtmangiz tayyor bo'ldi." },
+  on_way: { emoji: "🚗", title: "Yo'lda", body: "Kuryer yo'lga chiqdi, tez orada yetib boradi." },
+  done: { emoji: "📦", title: "Topshirildi", body: "Buyurtma topshirildi. Yoqimli ishtaha! 🍕" },
+  cancelled: { emoji: "❌", title: "Bekor qilindi", body: "Afsuski, buyurtmangiz bekor qilindi." },
 };
 
 export async function updateOrderStatus(orderId: string, status: OrderStatus, by: string) {
@@ -241,11 +273,12 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus, by
       }),
     );
   }
-  const msg = CUSTOMER_MSG[status];
-  if (msg && updated.customer?.tgId) {
+  const info = CUSTOMER_STATUS[status];
+  if (info && updated.customer?.tgId) {
     const settings = await getSettings();
-    const extra = status === "cancelled" ? `\nSavollar bo'lsa: ${settings.phone}` : "";
-    tasks.push(api.sendMessage(updated.customer.tgId, `Buyurtma #${updated.number}: ${msg}${extra}`));
+    const extra = status === "cancelled" ? `\n\n📞 Savollar bo'lsa: ${esc(settings.phone)}` : "";
+    const text = `${info.emoji} <b>Buyurtma #${updated.number} — ${info.title}</b>\n\n${info.body}${extra}`;
+    tasks.push(api.sendMessage(updated.customer.tgId, text, { parse_mode: "HTML" }));
   }
   await Promise.allSettled(tasks);
   return updated;
