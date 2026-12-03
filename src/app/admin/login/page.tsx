@@ -3,9 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, ErrorText, inputCls } from "@/components/admin/ui";
+import { ROLE_LABELS, ROLES } from "@/lib/roles";
 
 export default function LoginPage() {
   const router = useRouter();
+  const [role, setRole] = useState<string>("admin");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -17,7 +19,7 @@ export default function LoginPage() {
     const res = await fetch("/api/admin/login", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ password }),
+      body: JSON.stringify({ role, password }),
     });
     setLoading(false);
     if (res.ok) router.push("/admin");
@@ -32,6 +34,14 @@ export default function LoginPage() {
           <img src="/logo.png" alt="" className="h-20 w-20 rounded-full" />
           <h1 className="text-xl font-extrabold">Admin panel</h1>
         </div>
+        <label className="block">
+          <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted">Rol</span>
+          <select value={role} onChange={(e) => setRole(e.target.value)} className={inputCls}>
+            {ROLES.map((r) => (
+              <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+            ))}
+          </select>
+        </label>
         <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Parol" className={inputCls} autoFocus />
         <ErrorText text={error} />
         <Button disabled={loading || !password} className="w-full">{loading ? "Tekshirilmoqda..." : "Kirish"}</Button>

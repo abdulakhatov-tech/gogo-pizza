@@ -21,6 +21,9 @@ const productSchema = new Schema(
     categoryId: { type: Schema.Types.ObjectId, ref: "Category", required: true, index: true },
     name: { type: String, required: true, trim: true },
     description: { type: String, default: "" },
+    // Yangi: Cloudinary'dagi rasm. Legacy: bazadagi rasm (imageId).
+    imageUrl: { type: String, default: null },
+    imagePublicId: { type: String, default: null },
     imageId: { type: Schema.Types.ObjectId, ref: "Image", default: null },
     sizes: { type: [sizeSchema], validate: (v: unknown[]) => v.length > 0 },
     available: { type: Boolean, default: true },

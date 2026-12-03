@@ -14,6 +14,8 @@ export const productInput = z.object({
   categoryId: objectId,
   name: z.string().trim().min(1, "Nomini kiriting").max(60),
   description: z.string().trim().max(300).default(""),
+  imageUrl: z.string().url().nullable().optional(),
+  imagePublicId: z.string().max(300).nullable().optional(),
   imageId: objectId.nullable().optional(),
   sizes: z
     .array(z.object({ label: z.string().trim().max(20).default(""), price: z.number().int().min(0, "Narx manfiy bo'lmasin") }))

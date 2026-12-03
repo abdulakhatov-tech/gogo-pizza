@@ -2,16 +2,22 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/components/admin/api";
+import { useRole } from "@/components/admin/AdminShell";
 import { Button, Card, ErrorText, inputCls, Label, Modal, Toggle } from "@/components/admin/ui";
 import { som } from "@/lib/format";
+import { productImage } from "@/lib/img";
+import { roleAtLeast } from "@/lib/roles";
 
 interface Category { _id: string; name: string; emoji: string; active: boolean; sort: number }
 interface Product {
-  _id: string; categoryId: string; name: string; description: string; imageId: string | null;
+  _id: string; categoryId: string; name: string; description: string;
+  imageUrl: string | null; imagePublicId: string | null; imageId: string | null;
   sizes: { label: string; price: number }[]; available: boolean; sort: number;
 }
 
 export default function MenuPage() {
+  const role = useRole();
+  const canEdit = roleAtLeast(role, "superadmin");
   const [categories, setCategories] = useState<Category[] | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [editProduct, setEditProduct] = useState<Partial<Product> | null>(null);
@@ -43,21 +49,35 @@ export default function MenuPage() {
     <div>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-extrabold">Menyu</h1>
-        <div className="flex gap-2">
-          <Button variant="ghost" onClick={() => setEditCategory({ emoji: "🍕", active: true })}>+ Bo&apos;lim</Button>
-          {categories.length > 0 && (
-            <Button onClick={() => setEditProduct({ categoryId: categories[0]._id, sizes: [{ label: "", price: 0 }], available: true, description: "" })}>
-              + Mahsulot
-            </Button>
-          )}
-        </div>
+        {canEdit && (
+          <div className="flex gap-2">
+            <Button variant="ghost" onClick={() => setEditCategory({ emoji: "🍕", active: true })}>+ Bo&apos;lim</Button>
+            {categories.length > 0 && (
+              <Button onClick={() => setEditProduct({ categoryId: categories[0]._id, sizes: [{ label: "", price: 0 }], available: true, description: "" })}>
+                + Mahsulot
+              </Button>
+            )}
+          </div>
+        )}
       </div>
       <ErrorText text={error} />
 
+      {!canEdit && (
+        <p className="mb-5 rounded-xl bg-card-2 p-3 text-sm text-muted">
+          ℹ️ Siz mahsulotning <b>sotuvda bor/yo&apos;qligini</b> boshqara olasiz. Mahsulot qo&apos;shish, tahrirlash yoki o&apos;chirishni super admin yoki egasi bajaradi.
+        </p>
+      )}
+
       {categories.length === 0 && (
         <Card className="py-10 text-center">
-          <p className="mb-4 text-muted">Menyu bo&apos;sh. Namuna GoGo Pizza menyusini yuklab, keyin narxlarni o&apos;zgartirishingiz mumkin.</p>
-          <Button onClick={seed}>Namuna menyuni yuklash</Button>
+          {canEdit ? (
+            <>
+              <p className="mb-4 text-muted">Menyu bo&apos;sh. Namuna GoGo Pizza menyusini yuklab, keyin narxlarni o&apos;zgartirishingiz mumkin.</p>
+              <Button onClick={seed}>Namuna menyuni yuklash</Button>
+            </>
+          ) : (
+            <p className="text-muted">Menyu hali to&apos;ldirilmagan.</p>
+          )}
         </Card>
       )}
 
@@ -68,29 +88,41 @@ export default function MenuPage() {
             <section key={c._id}>
               <div className="mb-3 flex items-center justify-between">
                 <h2 className={`text-lg font-bold ${c.active ? "" : "text-muted line-through"}`}>{c.emoji} {c.name} <span className="text-sm font-normal text-muted">({items.length})</span></h2>
-                <div className="flex gap-1">
-                  <button onClick={() => setEditCategory(c)} className="rounded-lg px-2 py-1 text-sm text-muted hover:bg-card-2">✏️</button>
-                  <button onClick={() => deleteCategory(c)} className="rounded-lg px-2 py-1 text-sm text-muted hover:bg-card-2">🗑</button>
-                </div>
+                {canEdit && (
+                  <div className="flex gap-1">
+                    <button onClick={() => setEditCategory(c)} className="rounded-lg px-2 py-1 text-sm text-muted hover:bg-card-2">✏️</button>
+                    <button onClick={() => deleteCategory(c)} className="rounded-lg px-2 py-1 text-sm text-muted hover:bg-card-2">🗑</button>
+                  </div>
+                )}
               </div>
               <div className="space-y-2">
-                {items.map((p) => (
-                  <Card key={p._id} className={`flex items-center gap-3 p-3 ${p.available ? "" : "opacity-60"}`}>
-                    {p.imageId ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={`/api/images/${p.imageId}`} alt="" className="h-14 w-14 rounded-xl object-cover" />
-                    ) : (
-                      <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-card-2 text-2xl">{c.emoji}</div>
-                    )}
-                    <button className="min-w-0 flex-1 text-left" onClick={() => setEditProduct(p)}>
+                {items.map((p) => {
+                  const img = productImage(p, 200);
+                  const info = (
+                    <>
                       <div className="truncate font-semibold">{p.name}</div>
                       <div className="truncate text-xs text-muted">
                         {p.sizes.map((s) => `${s.label ? s.label + " — " : ""}${som(s.price)}`).join(" · ")}
                       </div>
-                    </button>
-                    <Toggle checked={p.available} onChange={() => toggleAvailable(p)} />
-                  </Card>
-                ))}
+                    </>
+                  );
+                  return (
+                    <Card key={p._id} className={`flex items-center gap-3 p-3 ${p.available ? "" : "opacity-60"}`}>
+                      {img ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={img} alt="" className="h-14 w-14 rounded-xl object-cover" />
+                      ) : (
+                        <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-card-2 text-2xl">{c.emoji}</div>
+                      )}
+                      {canEdit ? (
+                        <button className="min-w-0 flex-1 text-left" onClick={() => setEditProduct(p)}>{info}</button>
+                      ) : (
+                        <div className="min-w-0 flex-1">{info}</div>
+                      )}
+                      <Toggle checked={p.available} onChange={() => toggleAvailable(p)} />
+                    </Card>
+                  );
+                })}
                 {items.length === 0 && <p className="text-sm text-muted">Bu bo&apos;limda mahsulot yo&apos;q</p>}
               </div>
             </section>
@@ -137,6 +169,10 @@ function CategoryModal({ category, onClose, onSaved }: { category: Partial<Categ
   );
 }
 
+type SignResponse =
+  | { mode: "cloudinary"; cloudName: string; apiKey: string; timestamp: number; signature: string; folder: string }
+  | { mode: "mongodb" };
+
 /** Rasmni dekodlash — avval createImageBitmap, bo'lmasa <img> orqali (ko'proq format) */
 async function decodeImage(file: File): Promise<ImageBitmap | HTMLImageElement> {
   try {
@@ -154,10 +190,7 @@ async function decodeImage(file: File): Promise<ImageBitmap | HTMLImageElement> 
   }
 }
 
-/**
- * Rasmni brauzerda ~1200px gacha kichraytiradi va WEBP (bo'lmasa JPEG) ga aylantiradi.
- * Haqiqiy tur ishlatiladi, hajm katta bo'lsa sifat kamaytiriladi.
- */
+/** Zaxira (Cloudinary sozlanmaganda): rasmni ~1200px gacha kichraytirib JPEG qiladi */
 async function compressImage(file: File): Promise<File> {
   const src = await decodeImage(file);
   const w = "naturalWidth" in src ? src.naturalWidth : src.width;
@@ -170,12 +203,10 @@ async function compressImage(file: File): Promise<File> {
   canvas.height = Math.max(1, Math.round(h * scale));
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Rasmni qayta ishlab bo'lmadi. Boshqa brauzerda urinib ko'ring.");
-  // JPEG shaffoflikni qo'llamaydi — avval oq fon chizamiz (qora dog'lar bo'lmasligi uchun)
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
 
-  // Har doim JPEG — barcha brauzerlar qo'llab-quvvatlaydi (webp ba'zi webview'larda buziladi)
   const toBlob = (q: number) => new Promise<Blob | null>((res) => canvas.toBlob((b) => res(b), "image/jpeg", q));
   let q = 0.85;
   let blob = await toBlob(q);
@@ -197,7 +228,9 @@ function ProductModal({ product, categories, onClose, onSaved }: {
     name: product.name ?? "",
     description: product.description ?? "",
     categoryId: product.categoryId ?? categories[0]?._id,
-    imageId: product.imageId ?? null,
+    imageUrl: product.imageUrl ?? null as string | null,
+    imagePublicId: product.imagePublicId ?? null as string | null,
+    imageId: product.imageId ?? null as string | null,
     available: product.available ?? true,
     sizes: product.sizes?.length ? product.sizes.map((s) => ({ label: s.label, price: String(s.price) })) : [{ label: "", price: "" }],
   });
@@ -206,25 +239,51 @@ function ProductModal({ product, categories, onClose, onSaved }: {
   const [error, setError] = useState("");
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
 
+  const preview = productImage({ imageUrl: form.imageUrl, imageId: form.imageId }, 300);
+  const hasImage = !!preview;
+
   const upload = async (file: File) => {
     setUploading(true);
     setError("");
     try {
-      const compressed = await compressImage(file);
-      const fd = new FormData();
-      fd.append("file", compressed);
-      const { id } = await api<{ id: string }>("/api/admin/images", { method: "POST", body: fd });
-      set("imageId", id);
+      const sig = await api<SignResponse>("/api/admin/images");
+      if (sig.mode === "cloudinary") {
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("api_key", sig.apiKey);
+        fd.append("timestamp", String(sig.timestamp));
+        fd.append("signature", sig.signature);
+        fd.append("folder", sig.folder);
+        const res = await fetch(`https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`, { method: "POST", body: fd });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data?.error?.message || "Rasmni yuklab bo'lmadi");
+        setForm((f) => ({ ...f, imageUrl: data.secure_url as string, imagePublicId: (data.public_id as string) ?? null, imageId: null }));
+      } else {
+        // Zaxira: bazaga saqlash (legacy)
+        const compressed = await compressImage(file);
+        const fd = new FormData();
+        fd.append("file", compressed);
+        const { id } = await api<{ id: string }>("/api/admin/images", { method: "POST", body: fd });
+        setForm((f) => ({ ...f, imageId: id, imageUrl: null, imagePublicId: null }));
+      }
     } catch (e) { setError((e as Error).message); }
     finally { setUploading(false); }
   };
+
+  const clearImage = () => setForm((f) => ({ ...f, imageUrl: null, imagePublicId: null, imageId: null }));
 
   const save = async () => {
     setSaving(true);
     setError("");
     try {
       const json = {
-        ...form,
+        name: form.name,
+        description: form.description,
+        categoryId: form.categoryId,
+        available: form.available,
+        imageUrl: form.imageUrl,
+        imagePublicId: form.imagePublicId,
+        imageId: form.imageId,
         sizes: form.sizes.filter((s) => s.price !== "").map((s) => ({ label: s.label.trim(), price: Number(s.price) })),
       };
       if (product._id) await api(`/api/admin/products/${product._id}`, { method: "PATCH", json });
@@ -243,19 +302,19 @@ function ProductModal({ product, categories, onClose, onSaved }: {
     <Modal title={product._id ? "Mahsulotni tahrirlash" : "Yangi mahsulot"} onClose={onClose}>
       <div className="space-y-4">
         <div className="flex items-center gap-4">
-          {form.imageId ? (
+          {preview ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={`/api/images/${form.imageId}`} alt="" className="h-24 w-24 rounded-2xl object-cover" />
+            <img src={preview} alt="" className="h-24 w-24 rounded-2xl object-cover" />
           ) : (
             <div className="flex h-24 w-24 items-center justify-center rounded-2xl bg-card-2 text-3xl">📷</div>
           )}
           <div className="space-y-2">
             <label className="inline-block cursor-pointer rounded-xl bg-card-2 px-4 py-2.5 text-sm font-semibold hover:bg-line">
-              {uploading ? "Yuklanmoqda..." : form.imageId ? "Rasmni almashtirish" : "Rasm yuklash"}
+              {uploading ? "Yuklanmoqda..." : hasImage ? "Rasmni almashtirish" : "Rasm yuklash"}
               <input type="file" accept="image/*" className="hidden" disabled={uploading}
                 onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
             </label>
-            {form.imageId && <button onClick={() => set("imageId", null)} className="block text-xs text-muted">Rasmni olib tashlash</button>}
+            {hasImage && <button onClick={clearImage} className="block text-xs text-muted">Rasmni olib tashlash</button>}
           </div>
         </div>
 
