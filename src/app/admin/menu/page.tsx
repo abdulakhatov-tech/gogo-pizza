@@ -137,15 +137,62 @@ function CategoryModal({ category, onClose, onSaved }: { category: Partial<Categ
   );
 }
 
-/** Rasmni brauzerda 900px gacha kichraytirib, WEBP ga aylantiradi (bazada kam joy egallaydi) */
-async function compressImage(file: File): Promise<Blob> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 900 / Math.max(bitmap.width, bitmap.height));
+/** Rasmni dekodlash — avval createImageBitmap, bo'lmasa <img> orqali (ko'proq format) */
+async function decodeImage(file: File): Promise<ImageBitmap | HTMLImageElement> {
+  try {
+    return await createImageBitmap(file);
+  } catch {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      return img;
+    } finally {
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    }
+  }
+}
+
+/**
+ * Rasmni brauzerda ~1200px gacha kichraytiradi va WEBP (bo'lmasa JPEG) ga aylantiradi.
+ * Haqiqiy tur ishlatiladi, hajm katta bo'lsa sifat kamaytiriladi.
+ */
+async function compressImage(file: File): Promise<File> {
+  const src = await decodeImage(file);
+  const w = "naturalWidth" in src ? src.naturalWidth : src.width;
+  const h = "naturalHeight" in src ? src.naturalHeight : src.height;
+  if (!w || !h) throw new Error("Rasmni o'qib bo'lmadi. Boshqa rasm (JPG yoki PNG) tanlang.");
+
+  const scale = Math.min(1, 1200 / Math.max(w, h));
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("Rasmni o'qib bo'lmadi"))), "image/webp", 0.82));
+  canvas.width = Math.max(1, Math.round(w * scale));
+  canvas.height = Math.max(1, Math.round(h * scale));
+  canvas.getContext("2d")!.drawImage(src, 0, 0, canvas.width, canvas.height);
+
+  const toBlob = (type: string, q: number) =>
+    new Promise<Blob | null>((res) => canvas.toBlob((b) => res(b), type, q));
+
+  let q = 0.82;
+  // WEBP ni sinab ko'ramiz; qo'llab-quvvatlanmasa (eski Safari) brauzer PNG beradi — u holda JPEG ga o'tamiz
+  let blob = await toBlob("image/webp", q);
+  let type = blob?.type?.includes("webp") ? "image/webp" : "";
+  if (!type) {
+    blob = await toBlob("image/jpeg", q);
+    type = "image/jpeg";
+  }
+  // Juda katta bo'lsa sifatni bosqichma-bosqich kamaytiramiz
+  const LIMIT = 2 * 1024 * 1024;
+  while (blob && blob.size > LIMIT && q > 0.4) {
+    q -= 0.15;
+    const smaller = await toBlob(type, q);
+    if (!smaller) break;
+    blob = smaller;
+  }
+  if (!blob) throw new Error("Rasmni qayta ishlab bo'lmadi. Boshqa rasm (JPG yoki PNG) tanlang.");
+
+  const ext = type.includes("webp") ? "webp" : "jpg";
+  return new File([blob], `image.${ext}`, { type });
 }
 
 function ProductModal({ product, categories, onClose, onSaved }: {
@@ -168,9 +215,9 @@ function ProductModal({ product, categories, onClose, onSaved }: {
     setUploading(true);
     setError("");
     try {
-      const blob = await compressImage(file);
+      const compressed = await compressImage(file);
       const fd = new FormData();
-      fd.append("file", new File([blob], "image.webp", { type: "image/webp" }));
+      fd.append("file", compressed);
       const { id } = await api<{ id: string }>("/api/admin/images", { method: "POST", body: fd });
       set("imageId", id);
     } catch (e) { setError((e as Error).message); }
