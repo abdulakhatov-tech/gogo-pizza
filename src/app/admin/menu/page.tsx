@@ -168,31 +168,26 @@ async function compressImage(file: File): Promise<File> {
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(w * scale));
   canvas.height = Math.max(1, Math.round(h * scale));
-  canvas.getContext("2d")!.drawImage(src, 0, 0, canvas.width, canvas.height);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Rasmni qayta ishlab bo'lmadi. Boshqa brauzerda urinib ko'ring.");
+  // JPEG shaffoflikni qo'llamaydi — avval oq fon chizamiz (qora dog'lar bo'lmasligi uchun)
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
 
-  const toBlob = (type: string, q: number) =>
-    new Promise<Blob | null>((res) => canvas.toBlob((b) => res(b), type, q));
-
-  let q = 0.82;
-  // WEBP ni sinab ko'ramiz; qo'llab-quvvatlanmasa (eski Safari) brauzer PNG beradi — u holda JPEG ga o'tamiz
-  let blob = await toBlob("image/webp", q);
-  let type = blob?.type?.includes("webp") ? "image/webp" : "";
-  if (!type) {
-    blob = await toBlob("image/jpeg", q);
-    type = "image/jpeg";
-  }
-  // Juda katta bo'lsa sifatni bosqichma-bosqich kamaytiramiz
+  // Har doim JPEG — barcha brauzerlar qo'llab-quvvatlaydi (webp ba'zi webview'larda buziladi)
+  const toBlob = (q: number) => new Promise<Blob | null>((res) => canvas.toBlob((b) => res(b), "image/jpeg", q));
+  let q = 0.85;
+  let blob = await toBlob(q);
   const LIMIT = 2 * 1024 * 1024;
   while (blob && blob.size > LIMIT && q > 0.4) {
     q -= 0.15;
-    const smaller = await toBlob(type, q);
+    const smaller = await toBlob(q);
     if (!smaller) break;
     blob = smaller;
   }
   if (!blob) throw new Error("Rasmni qayta ishlab bo'lmadi. Boshqa rasm (JPG yoki PNG) tanlang.");
-
-  const ext = type.includes("webp") ? "webp" : "jpg";
-  return new File([blob], `image.${ext}`, { type });
+  return new File([blob], "image.jpg", { type: "image/jpeg" });
 }
 
 function ProductModal({ product, categories, onClose, onSaved }: {
