@@ -1,0 +1,705 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getTg, TgWebApp } from "@/lib/telegram-webapp";
+import { som, STATUS_LABEL } from "@/lib/format";
+
+// ---------- Tiplar ----------
+interface Size { label: string; price: number }
+interface Product { id: string; name: string; description: string; image: string | null; sizes: Size[] }
+interface CategoryT { id: string; name: string; emoji: string; products: Product[] }
+interface Shop {
+  name: string; slogan: string; phone: string; address: string; workHours: string;
+  deliveryFee: number; minOrder: number; isOpen: boolean;
+}
+interface CartLine { productId: string; sizeIndex: number; qty: number }
+interface MyOrder {
+  id: string; number: number; status: string; total: number; type: string; createdAt: string;
+  items: { name: string; size: string; qty: number }[];
+}
+type View = "menu" | "cart" | "checkout" | "done" | "orders";
+type Payment = "cash" | "click" | "card";
+
+const CART_KEY = "gg_cart_v1";
+const loadCart = (): CartLine[] => {
+  try { return JSON.parse(localStorage.getItem(CART_KEY) ?? "[]"); } catch { return []; }
+};
+const saveCart = (c: CartLine[]) => {
+  try { localStorage.setItem(CART_KEY, JSON.stringify(c)); } catch { /* storage yo'q bo'lishi mumkin */ }
+};
+
+export default function MiniApp() {
+  const [tg, setTg] = useState<TgWebApp | null>(null);
+  const [shop, setShop] = useState<Shop | null>(null);
+  const [categories, setCategories] = useState<CategoryT[]>([]);
+  const [loadError, setLoadError] = useState("");
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [view, setView] = useState<View>("menu");
+  const [sheet, setSheet] = useState<{ product: Product; emoji: string } | null>(null);
+  const [activeCat, setActiveCat] = useState("");
+  const [bump, setBump] = useState(0);
+
+  // Checkout formasi
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("+998 ");
+  const [type, setType] = useState<"delivery" | "pickup">("delivery");
+  const [address, setAddress] = useState("");
+  const [comment, setComment] = useState("");
+  const [payment, setPayment] = useState<Payment>("cash");
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [placed, setPlaced] = useState<{ number: number; total: number } | null>(null);
+  const [myOrders, setMyOrders] = useState<MyOrder[] | null>(null);
+
+  // ---------- Boshlash ----------
+  useEffect(() => {
+    const t = getTg();
+    setTg(t);
+    if (t) {
+      t.ready();
+      t.expand();
+      try { t.setHeaderColor("#0b0b0b"); t.setBackgroundColor("#0b0b0b"); } catch { /* eski versiya */ }
+      if (t.initDataUnsafe.user) setName(t.initDataUnsafe.user.first_name);
+    }
+    setCart(loadCart());
+
+    fetch("/api/menu")
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => {
+        setShop(d.shop);
+        setCategories(d.categories);
+        setActiveCat(d.categories[0]?.id ?? "");
+      })
+      .catch(() => setLoadError("Menyuni yuklab bo'lmadi. Internetni tekshirib, qayta oching."));
+
+    if (t) {
+      fetch("/api/orders/mine", { headers: { "x-telegram-init-data": t.initData } })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.profile) {
+            if (d.profile.name) setName(d.profile.name);
+            if (d.profile.phone) setPhone(d.profile.phone);
+            if (d.profile.address) setAddress(d.profile.address);
+          }
+          if (d?.orders) setMyOrders(d.orders);
+        })
+        .catch(() => {});
+    }
+  }, []);
+
+  useEffect(() => saveCart(cart), [cart]);
+
+  // ---------- Savat hisoblari ----------
+  const productById = useMemo(() => {
+    const m = new Map<string, Product>();
+    categories.forEach((c) => c.products.forEach((p) => m.set(p.id, p)));
+    return m;
+  }, [categories]);
+
+  const lines = useMemo(
+    () =>
+      cart
+        .map((l) => {
+          const p = productById.get(l.productId);
+          const size = p?.sizes[l.sizeIndex];
+          return p && size ? { ...l, product: p, size } : null;
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null),
+    [cart, productById],
+  );
+  const itemsTotal = lines.reduce((s, l) => s + l.size.price * l.qty, 0);
+  const itemsCount = lines.reduce((s, l) => s + l.qty, 0);
+  const deliveryFee = type === "delivery" ? shop?.deliveryFee ?? 0 : 0;
+  const total = itemsTotal + deliveryFee;
+  const belowMin = !!shop?.minOrder && itemsTotal < shop.minOrder;
+
+  const haptic = useCallback((s: "light" | "medium" = "light") => tg?.HapticFeedback?.impactOccurred(s), [tg]);
+
+  const addToCart = (productId: string, sizeIndex: number, qty: number) => {
+    setCart((c) => {
+      const i = c.findIndex((l) => l.productId === productId && l.sizeIndex === sizeIndex);
+      if (i === -1) return [...c, { productId, sizeIndex, qty }];
+      const next = [...c];
+      next[i] = { ...next[i], qty: next[i].qty + qty };
+      return next;
+    });
+    setBump((b) => b + 1);
+    haptic("medium");
+  };
+  const changeQty = (productId: string, sizeIndex: number, delta: number) => {
+    haptic();
+    setCart((c) =>
+      c
+        .map((l) => (l.productId === productId && l.sizeIndex === sizeIndex ? { ...l, qty: l.qty + delta } : l))
+        .filter((l) => l.qty > 0),
+    );
+  };
+  const qtyInCart = (productId: string) => cart.filter((l) => l.productId === productId).reduce((s, l) => s + l.qty, 0);
+
+  // ---------- Buyurtma yuborish ----------
+  const submit = useCallback(async () => {
+    setFormError("");
+    if (!tg) return setFormError("Buyurtma berish uchun menyuni Telegram bot ichida oching.");
+    if (!name.trim()) return setFormError("Ismingizni kiriting");
+    if (phone.replace(/\D/g, "").length < 9) return setFormError("Telefon raqamingizni to'liq kiriting");
+    if (type === "delivery" && address.trim().length < 3) return setFormError("Yetkazib berish manzilini kiriting");
+    if (belowMin) return setFormError(`Minimal buyurtma: ${som(shop!.minOrder)}`);
+
+    setSubmitting(true);
+    tg.MainButton.showProgress();
+    try {
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-telegram-init-data": tg.initData },
+        body: JSON.stringify({
+          items: lines.map((l) => ({ productId: l.productId, sizeIndex: l.sizeIndex, qty: l.qty })),
+          name, phone, type, payment,
+          address: type === "delivery" ? address : undefined,
+          comment: comment || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Xatolik");
+      tg.HapticFeedback?.notificationOccurred("success");
+      setPlaced({ number: data.number, total: data.total });
+      setCart([]);
+      setComment("");
+      setView("done");
+      setMyOrders(null);
+    } catch (e) {
+      tg.HapticFeedback?.notificationOccurred("error");
+      setFormError(e instanceof Error ? e.message : "Xatolik yuz berdi");
+    } finally {
+      setSubmitting(false);
+      tg.MainButton.hideProgress();
+    }
+  }, [tg, name, phone, type, address, comment, payment, lines, belowMin, shop]);
+
+  const loadMyOrders = useCallback(async () => {
+    if (!tg) return;
+    const r = await fetch("/api/orders/mine", { headers: { "x-telegram-init-data": tg.initData } });
+    if (r.ok) setMyOrders((await r.json()).orders);
+  }, [tg]);
+
+  // ---------- Telegram MainButton / BackButton ----------
+  const mainAction = useRef<() => void>(() => {});
+  const backAction = useRef<() => void>(() => {});
+
+  const mainButton = (() => {
+    if (sheet) return null;
+    if (view === "menu" && itemsCount > 0) return { text: `🛒 Savat · ${itemsCount} ta · ${som(itemsTotal)}`, action: () => setView("cart") };
+    if (view === "cart" && itemsCount > 0) return { text: `Rasmiylashtirish · ${som(itemsTotal)}`, action: () => setView("checkout") };
+    if (view === "checkout" && itemsCount > 0) return { text: `Buyurtma berish · ${som(total)}`, action: submit };
+    if (view === "done") return { text: "Menyuga qaytish", action: () => setView("menu") };
+    return null;
+  })();
+  mainAction.current = mainButton?.action ?? (() => {});
+  backAction.current = () => {
+    if (sheet) setSheet(null);
+    else if (view === "checkout") setView("cart");
+    else setView("menu");
+  };
+
+  useEffect(() => {
+    if (!tg) return;
+    const onMain = () => mainAction.current();
+    const onBack = () => backAction.current();
+    tg.MainButton.onClick(onMain);
+    tg.BackButton.onClick(onBack);
+    return () => { tg.MainButton.offClick(onMain); tg.BackButton.offClick(onBack); };
+  }, [tg]);
+
+  useEffect(() => {
+    if (!tg) return;
+    // Mahsulot oynasi ochiq bo'lsa, MainButton'ni o'sha oyna boshqaradi
+    if (sheet) { tg.BackButton.show(); return; }
+    if (mainButton) {
+      tg.MainButton.setParams({ text: mainButton.text, color: "#ff6b00", text_color: "#ffffff", is_active: !submitting, is_visible: true });
+    } else tg.MainButton.hide();
+    if (view !== "menu" || sheet) tg.BackButton.show();
+    else tg.BackButton.hide();
+  }, [tg, mainButton?.text, submitting, view, sheet]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (view === "orders") loadMyOrders();
+    window.scrollTo({ top: 0 });
+  }, [view, loadMyOrders]);
+
+  // ---------- Kategoriya tablari ----------
+  const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
+  const scrollToCat = (id: string) => {
+    setActiveCat(id);
+    const el = sectionRefs.current[id];
+    if (el) window.scrollTo({ top: el.offsetTop - 64, behavior: "smooth" });
+  };
+  useEffect(() => {
+    if (view !== "menu") return;
+    const onScroll = () => {
+      let current = categories[0]?.id ?? "";
+      for (const c of categories) {
+        const el = sectionRefs.current[c.id];
+        if (el && el.getBoundingClientRect().top < 90) current = c.id;
+      }
+      setActiveCat(current);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [categories, view]);
+
+  // ---------- Render ----------
+  if (loadError) return <Centered emoji="😕" text={loadError} />;
+  if (!shop) return <Splash />;
+
+  return (
+    <div className={tg ? "pb-6" : "pb-28"}>
+      {view === "menu" && (
+        <>
+          <Header shop={shop} onOrders={tg ? () => setView("orders") : undefined} hasOrders={!!myOrders?.length} />
+          <nav className="sticky top-0 z-20 border-b border-line bg-ink/95 backdrop-blur">
+            <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-3">
+              {categories.map((c) => (
+                <button
+                  key={c.id}
+                  onClick={() => scrollToCat(c.id)}
+                  className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition ${
+                    activeCat === c.id ? "bg-brand text-white" : "bg-card-2 text-muted"
+                  }`}
+                >
+                  {c.emoji} {c.name}
+                </button>
+              ))}
+            </div>
+          </nav>
+
+          {!shop.isOpen && (
+            <div className="mx-4 mt-4 rounded-2xl border border-gold/30 bg-gold/10 p-4 text-sm text-gold">
+              ⏰ Hozir yopiqmiz. Ish vaqti: {shop.workHours}. Menyuni ko&apos;rishingiz mumkin.
+            </div>
+          )}
+
+          {categories.length === 0 && <Centered emoji="🍕" text="Menyu tez orada qo'shiladi" />}
+
+          {categories.map((c) => (
+            <section key={c.id} ref={(el) => { sectionRefs.current[c.id] = el; }} className="px-4 pt-6">
+              <h2 className="mb-3 text-xl font-extrabold">{c.emoji} {c.name}</h2>
+              <div className="grid grid-cols-2 gap-3">
+                {c.products.map((p) => (
+                  <ProductCard
+                    key={p.id}
+                    product={p}
+                    emoji={c.emoji}
+                    inCart={qtyInCart(p.id)}
+                    onOpen={() => { haptic(); setSheet({ product: p, emoji: c.emoji }); }}
+                    onQuickAdd={() => (p.sizes.length === 1 ? addToCart(p.id, 0, 1) : setSheet({ product: p, emoji: c.emoji }))}
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
+          <footer className="px-4 pb-4 pt-10 text-center text-xs text-muted">
+            📍 {shop.address} · 📞 {shop.phone}
+          </footer>
+        </>
+      )}
+
+      {view === "cart" && (
+        <Page title="🛒 Savat" onBack={tg ? undefined : () => setView("menu")}>
+          {lines.length === 0 ? (
+            <Centered emoji="🛒" text="Savatingiz bo'sh" action={{ label: "Menyuga o'tish", onClick: () => setView("menu") }} />
+          ) : (
+            <>
+              <div className="space-y-3">
+                {lines.map((l) => (
+                  <div key={`${l.productId}-${l.sizeIndex}`} className="flex items-center gap-3 rounded-2xl bg-card p-3">
+                    <Thumb src={l.product.image} emoji="🍕" className="h-16 w-16 rounded-xl" />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-semibold">{l.product.name}</div>
+                      {l.size.label && <div className="text-xs text-muted">{l.size.label}</div>}
+                      <div className="mt-1 text-sm font-bold text-gold">{som(l.size.price * l.qty)}</div>
+                    </div>
+                    <Stepper qty={l.qty} onMinus={() => changeQty(l.productId, l.sizeIndex, -1)} onPlus={() => changeQty(l.productId, l.sizeIndex, 1)} />
+                  </div>
+                ))}
+              </div>
+              <button onClick={() => setView("menu")} className="mt-4 w-full rounded-2xl border border-dashed border-line py-3 text-sm text-muted">
+                + Yana qo&apos;shish
+              </button>
+              <Totals itemsTotal={itemsTotal} />
+              {belowMin && <p className="mt-3 text-sm text-gold">Minimal buyurtma: {som(shop.minOrder)}</p>}
+              {!tg && <FallbackButton label={`Rasmiylashtirish · ${som(itemsTotal)}`} onClick={() => setView("checkout")} />}
+            </>
+          )}
+        </Page>
+      )}
+
+      {view === "checkout" && (
+        <Page title="📝 Buyurtmani rasmiylashtirish" onBack={tg ? undefined : () => setView("cart")}>
+          <Field label="Ismingiz">
+            <input value={name} onChange={(e) => setName(e.target.value)} className={inputCls} placeholder="Ism" />
+          </Field>
+          <Field label="Telefon raqam">
+            <div className="flex gap-2">
+              <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" className={inputCls} placeholder="+998 90 123 45 67" />
+              {tg?.requestContact && tg.isVersionAtLeast("6.9") && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    tg.requestContact!((ok, res) => {
+                      const p = res?.responseUnsafe?.contact?.phone_number;
+                      if (ok && p) setPhone(p.startsWith("+") ? p : `+${p}`);
+                    })
+                  }
+                  className="shrink-0 rounded-xl bg-card-2 px-3 text-sm"
+                  title="Telegram raqamini ulashish"
+                >
+                  📱
+                </button>
+              )}
+            </div>
+          </Field>
+
+          <Field label="Qanday olasiz?">
+            <Segmented
+              value={type}
+              onChange={(v) => setType(v as "delivery" | "pickup")}
+              options={[
+                { value: "delivery", label: `🚗 Yetkazib berish`, hint: shop.deliveryFee ? `+${som(shop.deliveryFee)}` : "bepul" },
+                { value: "pickup", label: "🏃 Olib ketaman", hint: "bepul" },
+              ]}
+            />
+          </Field>
+
+          {type === "delivery" ? (
+            <Field label="Manzil">
+              <textarea value={address} onChange={(e) => setAddress(e.target.value)} rows={2} className={inputCls}
+                placeholder="Mahalla, ko'cha, uy raqami, mo'ljal" />
+            </Field>
+          ) : (
+            <p className="mb-4 rounded-xl bg-card p-3 text-sm text-muted">📍 Olib ketish manzili: {shop.address}</p>
+          )}
+
+          <Field label="To'lov (buyurtma olganda)">
+            <div className="grid grid-cols-3 gap-2">
+              {([
+                ["cash", "💵", "Naqd"],
+                ["click", "📲", "Click"],
+                ["card", "💳", "Karta"],
+              ] as const).map(([v, icon, label]) => (
+                <button key={v} type="button" onClick={() => { haptic(); setPayment(v); }}
+                  className={`rounded-xl border py-3 text-sm font-semibold transition ${
+                    payment === v ? "border-brand bg-brand/15 text-white" : "border-line bg-card text-muted"
+                  }`}>
+                  <div className="text-xl">{icon}</div>{label}
+                </button>
+              ))}
+            </div>
+          </Field>
+
+          <Field label="Izoh (ixtiyoriy)">
+            <input value={comment} onChange={(e) => setComment(e.target.value)} className={inputCls} placeholder="Masalan: piyozsiz, achchiqroq" />
+          </Field>
+
+          <Totals itemsTotal={itemsTotal} deliveryFee={deliveryFee} total={total} />
+          {formError && <p className="mt-3 rounded-xl bg-red-500/15 p-3 text-sm text-red-300">{formError}</p>}
+          {!tg && (
+            <p className="mt-3 rounded-xl bg-gold/10 p-3 text-sm text-gold">
+              Buyurtma berish uchun menyuni Telegram bot ichida oching.
+            </p>
+          )}
+        </Page>
+      )}
+
+      {view === "done" && placed && (
+        <div className="animate-fade flex min-h-dvh flex-col items-center justify-center px-6 text-center">
+          <div className="animate-pop mb-4 text-7xl">🎉</div>
+          <h1 className="text-2xl font-extrabold">Buyurtma #{placed.number} qabul qilindi!</h1>
+          <p className="mt-2 text-muted">Jami: <span className="font-bold text-gold">{som(placed.total)}</span></p>
+          <p className="mt-4 max-w-xs text-sm text-muted">
+            Operator tez orada tasdiqlaydi. Holat o&apos;zgarganda Telegram orqali xabar beramiz.
+          </p>
+          <button onClick={() => setView("orders")} className="mt-6 text-sm font-semibold text-brand">Buyurtmalarim →</button>
+        </div>
+      )}
+
+      {view === "orders" && (
+        <Page title="📦 Buyurtmalarim" onBack={tg ? undefined : () => setView("menu")}>
+          {myOrders === null ? (
+            <Centered emoji="⏳" text="Yuklanmoqda..." />
+          ) : myOrders.length === 0 ? (
+            <Centered emoji="📭" text="Hali buyurtma bermagansiz" />
+          ) : (
+            <div className="space-y-3">
+              {myOrders.map((o) => (
+                <div key={o.id} className="rounded-2xl bg-card p-4">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold">#{o.number}</span>
+                    <StatusChip status={o.status} />
+                  </div>
+                  <div className="mt-2 text-sm text-muted">
+                    {o.items.map((i) => `${i.name}${i.size ? ` (${i.size})` : ""} × ${i.qty}`).join(", ")}
+                  </div>
+                  <div className="mt-2 flex justify-between text-sm">
+                    <span className="text-muted">{new Date(o.createdAt).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
+                    <span className="font-bold text-gold">{som(o.total)}</span>
+                  </div>
+                </div>
+              ))}
+              <button onClick={loadMyOrders} className="w-full py-3 text-sm text-muted">↻ Yangilash</button>
+            </div>
+          )}
+        </Page>
+      )}
+
+      {/* Telegram tashqarisida (brauzerda sinash uchun) pastki tugma */}
+      {!tg && view === "menu" && itemsCount > 0 && (
+        <FallbackButton key={bump} label={`🛒 Savat · ${itemsCount} ta · ${som(itemsTotal)}`} onClick={() => setView("cart")} />
+      )}
+
+      {sheet && (
+        <ProductSheet
+          product={sheet.product}
+          emoji={sheet.emoji}
+          onClose={() => setSheet(null)}
+          onAdd={(sizeIndex, qty) => { addToCart(sheet.product.id, sizeIndex, qty); setSheet(null); }}
+          haptic={haptic}
+          tg={tg}
+        />
+      )}
+    </div>
+  );
+}
+
+// ================= Komponentlar =================
+const inputCls =
+  "w-full rounded-xl border border-line bg-card px-4 py-3 text-[15px] text-white placeholder:text-muted/60 outline-none focus:border-brand";
+
+function Splash() {
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-4">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/logo.png" alt="" className="h-28 w-28 animate-pulse rounded-full" />
+      <p className="text-sm text-muted">Menyu yuklanmoqda...</p>
+    </div>
+  );
+}
+
+function Header({ shop, onOrders, hasOrders }: { shop: Shop; onOrders?: () => void; hasOrders: boolean }) {
+  return (
+    <header className="relative overflow-hidden px-4 pb-4 pt-5">
+      <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-brand/25 blur-3xl" />
+      <div className="relative flex items-center gap-3">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo.png" alt={shop.name} className="h-14 w-14 rounded-full ring-2 ring-brand/60" />
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-lg font-extrabold leading-tight">{shop.name}</h1>
+          <p className="text-xs font-semibold tracking-wide text-gold">{shop.slogan}</p>
+          <p className="mt-0.5 text-xs text-muted">
+            <span className={shop.isOpen ? "text-green-400" : "text-red-400"}>●</span>{" "}
+            {shop.isOpen ? "Ochiq" : "Yopiq"} · {shop.workHours}
+          </p>
+        </div>
+        {onOrders && (
+          <button onClick={onOrders} className="relative rounded-full bg-card-2 p-3 text-lg" aria-label="Buyurtmalarim">
+            📦
+            {hasOrders && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-brand" />}
+          </button>
+        )}
+      </div>
+    </header>
+  );
+}
+
+function Thumb({ src, emoji, className }: { src: string | null; emoji: string; className: string }) {
+  return src ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt="" loading="lazy" className={`${className} object-cover`} />
+  ) : (
+    <div className={`${className} flex items-center justify-center bg-gradient-to-br from-brand/30 via-card-2 to-gold/20 text-4xl`}>
+      {emoji}
+    </div>
+  );
+}
+
+function ProductCard({ product, emoji, inCart, onOpen, onQuickAdd }: {
+  product: Product; emoji: string; inCart: number; onOpen: () => void; onQuickAdd: () => void;
+}) {
+  const minPrice = Math.min(...product.sizes.map((s) => s.price));
+  return (
+    <div className="flex flex-col overflow-hidden rounded-2xl bg-card" onClick={onOpen}>
+      <div className="relative">
+        <Thumb src={product.image} emoji={emoji} className="aspect-square w-full" />
+        {inCart > 0 && (
+          <span className="absolute left-2 top-2 rounded-full bg-brand px-2 py-0.5 text-xs font-bold">{inCart}</span>
+        )}
+      </div>
+      <div className="flex flex-1 flex-col p-3">
+        <h3 className="line-clamp-2 text-sm font-bold leading-tight">{product.name}</h3>
+        {product.description && <p className="mt-1 line-clamp-2 text-xs text-muted">{product.description}</p>}
+        <div className="mt-auto flex items-center justify-between pt-3">
+          <span className="text-sm font-extrabold text-gold">
+            {product.sizes.length > 1 && <span className="text-xs font-normal text-muted">dan </span>}
+            {som(minPrice)}
+          </span>
+          <button
+            onClick={(e) => { e.stopPropagation(); onQuickAdd(); }}
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-brand text-xl font-bold leading-none active:scale-90"
+            aria-label="Qo'shish"
+          >
+            +
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ProductSheet({ product, emoji, onClose, onAdd, haptic, tg }: {
+  product: Product; emoji: string; onClose: () => void; onAdd: (sizeIndex: number, qty: number) => void;
+  haptic: () => void; tg: TgWebApp | null;
+}) {
+  const [sizeIndex, setSizeIndex] = useState(0);
+  const [qty, setQty] = useState(1);
+  const price = product.sizes[sizeIndex].price * qty;
+
+  const addRef = useRef(() => onAdd(sizeIndex, qty));
+  addRef.current = () => onAdd(sizeIndex, qty);
+  useEffect(() => {
+    if (!tg) return;
+    const cb = () => addRef.current();
+    tg.MainButton.onClick(cb);
+    return () => tg.MainButton.offClick(cb);
+  }, [tg]);
+  useEffect(() => {
+    tg?.MainButton.setParams({ text: `Savatga qo'shish · ${som(price)}`, color: "#ff6b00", text_color: "#ffffff", is_visible: true, is_active: true });
+  }, [tg, price]);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end" onClick={onClose}>
+      <div className="animate-fade absolute inset-0 bg-black/70" />
+      <div className="animate-sheet relative max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-card pb-6" onClick={(e) => e.stopPropagation()}>
+        <div className="relative">
+          <Thumb src={product.image} emoji={emoji} className="aspect-[4/3] w-full" />
+          <button onClick={onClose} className="absolute right-3 top-3 h-9 w-9 rounded-full bg-black/60 text-lg" aria-label="Yopish">✕</button>
+        </div>
+        <div className="p-5">
+          <h2 className="text-2xl font-extrabold">{product.name}</h2>
+          {product.description && <p className="mt-2 text-sm text-muted">{product.description}</p>}
+
+          {product.sizes.length > 1 && (
+            <div className="mt-5">
+              <Segmented
+                value={String(sizeIndex)}
+                onChange={(v) => { haptic(); setSizeIndex(Number(v)); }}
+                options={product.sizes.map((s, i) => ({ value: String(i), label: s.label || `${i + 1}`, hint: som(s.price) }))}
+              />
+            </div>
+          )}
+
+          <div className="mt-6 flex items-center justify-between">
+            <Stepper qty={qty} onMinus={() => { haptic(); setQty((q) => Math.max(1, q - 1)); }} onPlus={() => { haptic(); setQty((q) => Math.min(50, q + 1)); }} big />
+            <span className="text-2xl font-extrabold text-gold">{som(price)}</span>
+          </div>
+
+          {!tg && (
+            <button onClick={() => onAdd(sizeIndex, qty)} className="mt-6 w-full rounded-2xl bg-brand py-4 font-bold active:bg-brand-dark">
+              Savatga qo&apos;shish · {som(price)}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Stepper({ qty, onMinus, onPlus, big }: { qty: number; onMinus: () => void; onPlus: () => void; big?: boolean }) {
+  const btn = `${big ? "h-11 w-11 text-2xl" : "h-8 w-8 text-lg"} flex items-center justify-center rounded-full bg-card-2 font-bold active:scale-90`;
+  return (
+    <div className="flex items-center gap-3">
+      <button onClick={onMinus} className={btn} aria-label="Kamaytirish">−</button>
+      <span className={`${big ? "text-xl" : ""} min-w-6 text-center font-bold`}>{qty}</span>
+      <button onClick={onPlus} className={btn} aria-label="Ko'paytirish">+</button>
+    </div>
+  );
+}
+
+function Segmented({ value, onChange, options }: {
+  value: string; onChange: (v: string) => void; options: { value: string; label: string; hint?: string }[];
+}) {
+  return (
+    <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+      {options.map((o) => (
+        <button key={o.value} type="button" onClick={() => onChange(o.value)}
+          className={`rounded-xl border px-2 py-3 text-sm font-semibold transition ${
+            value === o.value ? "border-brand bg-brand/15 text-white" : "border-line bg-card-2 text-muted"
+          }`}>
+          {o.label}
+          {o.hint && <div className="mt-0.5 text-xs font-normal opacity-80">{o.hint}</div>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Totals({ itemsTotal, deliveryFee, total }: { itemsTotal: number; deliveryFee?: number; total?: number }) {
+  return (
+    <div className="mt-6 space-y-2 rounded-2xl bg-card p-4 text-sm">
+      <Row label="Mahsulotlar" value={som(itemsTotal)} />
+      {deliveryFee !== undefined && <Row label="Yetkazib berish" value={deliveryFee ? som(deliveryFee) : "bepul"} />}
+      <div className="border-t border-line pt-2">
+        <Row label={<b className="text-base">Jami</b>} value={<b className="text-base text-gold">{som(total ?? itemsTotal)}</b>} />
+      </div>
+    </div>
+  );
+}
+const Row = ({ label, value }: { label: React.ReactNode; value: React.ReactNode }) => (
+  <div className="flex items-center justify-between"><span className="text-muted">{label}</span><span>{value}</span></div>
+);
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="mb-4 block">
+      <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function Page({ title, onBack, children }: { title: string; onBack?: () => void; children: React.ReactNode }) {
+  return (
+    <div className="animate-fade px-4 pt-5">
+      <div className="mb-5 flex items-center gap-3">
+        {onBack && <button onClick={onBack} className="rounded-full bg-card-2 px-3 py-1.5 text-sm">←</button>}
+        <h1 className="text-xl font-extrabold">{title}</h1>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function StatusChip({ status }: { status: string }) {
+  const color =
+    status === "done" ? "bg-green-500/15 text-green-300"
+    : status === "cancelled" ? "bg-red-500/15 text-red-300"
+    : "bg-brand/15 text-brand";
+  return <span className={`rounded-full px-3 py-1 text-xs font-semibold ${color}`}>{STATUS_LABEL[status] ?? status}</span>;
+}
+
+function Centered({ emoji, text, action }: { emoji: string; text: string; action?: { label: string; onClick: () => void } }) {
+  return (
+    <div className="flex flex-col items-center justify-center px-6 py-20 text-center">
+      <div className="mb-3 text-5xl">{emoji}</div>
+      <p className="text-muted">{text}</p>
+      {action && <button onClick={action.onClick} className="mt-5 rounded-full bg-brand px-6 py-3 font-semibold">{action.label}</button>}
+    </div>
+  );
+}
+
+function FallbackButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-ink via-ink to-transparent p-4 pt-8">
+      <button onClick={onClick} className="animate-pop w-full rounded-2xl bg-brand py-4 font-bold shadow-lg shadow-brand/30 active:bg-brand-dark">
+        {label}
+      </button>
+    </div>
+  );
+}

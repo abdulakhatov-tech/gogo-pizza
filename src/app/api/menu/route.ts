@@ -1,0 +1,42 @@
+import { NextResponse } from "next/server";
+import { connectDB } from "@/lib/db";
+import { Category, getSettings, Product } from "@/lib/models";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  await connectDB();
+  const [settings, categories, products] = await Promise.all([
+    getSettings(),
+    Category.find({ active: true }).sort({ sort: 1, createdAt: 1 }).lean(),
+    Product.find({ available: true }).sort({ sort: 1, createdAt: 1 }).lean(),
+  ]);
+  return NextResponse.json({
+    shop: {
+      name: settings.shopName,
+      slogan: settings.slogan,
+      phone: settings.phone,
+      address: settings.address,
+      workHours: settings.workHours,
+      deliveryFee: settings.deliveryFee,
+      minOrder: settings.minOrder,
+      isOpen: settings.isOpen,
+    },
+    categories: categories
+      .map((c) => ({
+        id: String(c._id),
+        name: c.name,
+        emoji: c.emoji,
+        products: products
+          .filter((p) => String(p.categoryId) === String(c._id))
+          .map((p) => ({
+            id: String(p._id),
+            name: p.name,
+            description: p.description,
+            image: p.imageId ? `/api/images/${p.imageId}` : null,
+            sizes: p.sizes.map((s) => ({ label: s.label ?? "", price: s.price })),
+          })),
+      }))
+      .filter((c) => c.products.length > 0),
+  });
+}

@@ -1,0 +1,111 @@
+# 🍕 GoGo Pizza Zafarobod — buyurtma tizimi
+
+Telegram Mini App menyu + Telegram bot + admin panel.
+
+**Stack:** Next.js 15 (App Router) · TypeScript · Tailwind · MongoDB (Mongoose) · grammY
+
+## Nima bor
+
+**Mijoz (Telegram Mini App):**
+- Rasmli menyu, bo'limlar, pitsa o'lchamlari (25/30/35 sm)
+- Savat (qayta ochganda ham saqlanib qoladi)
+- Yetkazib berish yoki olib ketish, manzil, izoh
+- To'lov olganda: naqd, Click yoki karta
+- "Buyurtmalarim": holatni kuzatish
+- Ism, telefon va manzil keyingi buyurtmada o'zi to'ldiriladi
+
+**Do'kon xodimlari (Telegram guruh):**
+- Har bir buyurtma tugmalar bilan keladi: Qabul qilish → Tayyor → Yo'lga chiqdi → Topshirildi
+- Holat o'zgarsa, mijozga avtomatik xabar boradi
+- `/hisobot` (bugun), `/hisobot 7` (haftalik)
+- Har kuni 23:00 da kunlik hisobot
+
+**Egasi (admin panel, `/admin`):**
+- Buyurtmalar paneli: har 10 soniyada yangilanadi, yangi buyurtmada ovozli signal
+- Menyu: bo'lim va mahsulot qo'shish, narx/o'lcham, rasm yuklash, "tugadi" tugmasi
+- Statistika: tushum, o'rtacha chek, kunlik grafik, top mahsulotlar, to'lov turlari
+- Sozlamalar: do'kon ochiq/yopiq, yetkazib berish narxi, minimal buyurtma, ish vaqti
+
+**Xavfsizlik:**
+- Narxlar serverda bazadan hisoblanadi, mijoz narxni o'zgartira olmaydi
+- Har bir buyurtma Telegram imzosi (initData) bilan tekshiriladi
+- Admin panel parol va shifrlangan cookie bilan himoyalangan
+- Webhook va cron maxfiy kalit bilan himoyalangan
+
+---
+
+## 1. MongoDB Atlas (bepul)
+
+1. https://www.mongodb.com/cloud/atlas → ro'yxatdan o'ting → **Create** → **Free** klaster.
+2. **Database Access** → foydalanuvchi va parol yarating.
+3. **Network Access** → `0.0.0.0/0` qo'shing (Vercel IP'lari doimiy emas).
+4. **Connect** → **Drivers** → ulanish satrini nusxalang va `MONGODB_URI` ga yozing.
+   Satrda `/gogo-pizza?` qismi bo'lsin, ya'ni baza nomi ko'rsatilsin.
+
+## 2. Vercel'ga joylash
+
+1. Loyihani GitHub'ga yuklang (`.env` yuklanmaydi, u `.gitignore` da).
+2. https://vercel.com → **Add New Project** → repo'ni tanlang.
+3. **Environment Variables** bo'limiga `.env.example` dagi barcha qiymatlarni kiriting.
+   - `APP_URL`: Vercel bergan manzil, masalan `https://gogo-pizza.vercel.app`
+   - Maxfiy kalitlarni yaratish: `openssl rand -hex 32` (har biriga alohida)
+4. **Deploy**.
+
+## 3. Botni ulash
+
+1. `https://SIZNING-SAYT/admin` → parol bilan kiring.
+2. **Menyu** → **Namuna menyuni yuklash** → narxlarni haqiqiy narxlarga o'zgartiring, rasmlar qo'shing.
+3. **Sozlamalar** → **Botni ulash** tugmasini bosing. Webhook, chat pastidagi "🍕 Menyu" tugmasi va buyruqlar sozlanadi.
+4. Botni xodimlar guruhiga qo'shing va admin qiling. Guruhda `/id` yozing va chiqqan raqamni **Sozlamalar → Buyurtmalar guruhi ID** ga kiriting.
+5. Botga `/start` bosing → **Menyuni ochish** → sinov buyurtma bering.
+
+BotFather'da `/setuserpic` buyrug'i bilan `public/logo.png` ni bot rasmi qiling.
+
+## Lokal ishlab chiqish
+
+```bash
+npm install
+cp .env.example .env     # qiymatlarni to'ldiring
+npm run dev              # sayt: http://localhost:3000
+npm run bot:dev          # bot (polling rejimida, alohida terminalda)
+```
+
+- Admin panel va menyuni brauzerda `localhost:3000` da ko'rsa bo'ladi. Buyurtma berish esa faqat Telegram ichida ishlaydi.
+- Telegram Mini App faqat **https** manzilda ochiladi. Lokal sinash uchun tunnel ishlating (`cloudflared tunnel --url http://localhost:3000` yoki ngrok) va o'sha manzilni `APP_URL` ga yozing.
+- `bot:dev` webhook'ni o'chiradi. Keyin production'ga qaytish uchun admin paneldagi **Botni ulash** ni qayta bosing.
+
+## Muhim eslatmalar
+
+- **Vercel Hobby (bepul) rejasi faqat shaxsiy, notijoriy loyihalar uchun.** Sinov davri uchun mos. Do'kon pul to'lay boshlasa, Vercel Pro'ga o'ting yoki arzon VPS'da `npm run build && npm start` bilan ishga tushiring. Kod ikkala holatda ham o'zgarmaydi.
+- Vercel Hobby'da kunlik hisobot belgilangan soat ichida (23:00–23:59 oralig'ida) keladi.
+- MongoDB bepul klasteri 512 MB. Bitta do'kon uchun bu yillarga yetadi: rasmlar brauzerda ~50–100 KB gacha siqib yuklanadi.
+- Atlas uzoq vaqt ishlatilmagan bepul klasterlarni to'xtatishi mumkin. Faol do'konda bu muammo emas.
+
+## Tuzilma
+
+```
+src/
+  app/
+    app/              Telegram Mini App (mijoz menyusi)
+    admin/            Admin panel sahifalari
+    api/
+      menu/           Ochiq menyu
+      orders/         Buyurtma berish (initData bilan)
+      bot/            Telegram webhook
+      cron/report/    Kunlik hisobot
+      admin/*         Admin API (parol bilan)
+  lib/
+    models.ts         MongoDB modellari
+    orders.ts         Buyurtma logikasi va xabarnomalar
+    bot.ts            Bot buyruqlari
+    stats.ts          Statistika
+    telegram-auth.ts  Mini App imzosini tekshirish
+  middleware.ts       Admin himoyasi
+```
+
+## Keyingi qadamlar
+
+- [ ] Click/Payme orqali onlayn to'lov
+- [ ] Bir nechta do'kon (multi-tenant): bitta tizimni boshqa fast food'larga sotish
+- [ ] Promo-kod va keshbek
+- [ ] Kuryer uchun alohida guruh/rol
