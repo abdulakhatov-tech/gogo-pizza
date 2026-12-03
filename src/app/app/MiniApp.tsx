@@ -251,12 +251,12 @@ export default function MiniApp() {
   if (!shop) return <Splash />;
 
   return (
-    <div className={tg ? "pb-6" : "pb-28"}>
+    <div className={`mx-auto w-full max-w-6xl ${tg ? "pb-6" : "pb-28"}`}>
       {view === "menu" && (
         <>
           <Header shop={shop} onOrders={tg ? () => setView("orders") : undefined} hasOrders={!!myOrders?.length} />
           <nav className="sticky top-0 z-20 border-b border-line bg-ink/95 backdrop-blur">
-            <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-3">
+            <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-3 md:px-6">
               {categories.map((c) => (
                 <button
                   key={c.id}
@@ -280,9 +280,9 @@ export default function MiniApp() {
           {categories.length === 0 && <Centered emoji="🍕" text="Menyu tez orada qo'shiladi" />}
 
           {categories.map((c) => (
-            <section key={c.id} ref={(el) => { sectionRefs.current[c.id] = el; }} className="px-4 pt-6">
-              <h2 className="mb-3 text-xl font-extrabold">{c.emoji} {c.name}</h2>
-              <div className="grid grid-cols-2 gap-3">
+            <section key={c.id} ref={(el) => { sectionRefs.current[c.id] = el; }} className="px-4 pt-6 md:px-6">
+              <h2 className="mb-3 text-xl font-extrabold md:text-2xl">{c.emoji} {c.name}</h2>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4 xl:grid-cols-5">
                 {c.products.map((p) => (
                   <ProductCard
                     key={p.id}
@@ -485,13 +485,12 @@ function Splash() {
 
 function Header({ shop, onOrders, hasOrders }: { shop: Shop; onOrders?: () => void; hasOrders: boolean }) {
   return (
-    <header className="relative overflow-hidden px-4 pb-4 pt-5">
-      <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-brand/25 blur-3xl" />
+    <header className="relative px-4 pb-4 pt-5 md:px-6 md:pt-8 bg-[radial-gradient(ellipse_30%_140%_at_70%_0%,rgba(255,107,0,0.2),transparent_100%)]">
       <div className="relative flex items-center gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.png" alt={shop.name} className="h-14 w-14 rounded-full ring-2 ring-brand/60" />
+        <img src="/logo.png" alt={shop.name} className="h-14 w-14 rounded-full ring-2 ring-brand/60 md:h-20 md:w-20" />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-lg font-extrabold leading-tight">{shop.name}</h1>
+          <h1 className="truncate text-lg font-extrabold leading-tight md:text-2xl">{shop.name}</h1>
           <p className="text-xs font-semibold tracking-wide text-gold">{shop.slogan}</p>
           <p className="mt-0.5 text-xs text-muted">
             <span className={shop.isOpen ? "text-green-400" : "text-red-400"}>●</span>{" "}
@@ -525,24 +524,24 @@ function ProductCard({ product, emoji, inCart, onOpen, onQuickAdd }: {
 }) {
   const minPrice = Math.min(...product.sizes.map((s) => s.price));
   return (
-    <div className="flex flex-col overflow-hidden rounded-2xl bg-card" onClick={onOpen}>
+    <div className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl bg-card transition hover:ring-1 hover:ring-brand/50" onClick={onOpen}>
       <div className="relative">
         <Thumb src={product.image} emoji={emoji} className="aspect-square w-full" />
         {inCart > 0 && (
           <span className="absolute left-2 top-2 rounded-full bg-brand px-2 py-0.5 text-xs font-bold">{inCart}</span>
         )}
       </div>
-      <div className="flex flex-1 flex-col p-3">
+      <div className="flex flex-1 flex-col p-2.5 sm:p-3">
         <h3 className="line-clamp-2 text-sm font-bold leading-tight">{product.name}</h3>
         {product.description && <p className="mt-1 line-clamp-2 text-xs text-muted">{product.description}</p>}
-        <div className="mt-auto flex items-center justify-between pt-3">
-          <span className="text-sm font-extrabold text-gold">
-            {product.sizes.length > 1 && <span className="text-xs font-normal text-muted">dan </span>}
+        <div className="mt-auto flex items-center justify-between gap-1 pt-3">
+          <span className="min-w-0 whitespace-nowrap text-[13px] font-extrabold text-gold sm:text-sm">
+            {product.sizes.length > 1 && <span className="text-xs font-normal text-muted max-[400px]:hidden">dan </span>}
             {som(minPrice)}
           </span>
           <button
             onClick={(e) => { e.stopPropagation(); onQuickAdd(); }}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-brand text-xl font-bold leading-none active:scale-90"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand text-xl font-bold leading-none transition hover:bg-brand-dark active:scale-90"
             aria-label="Qo'shish"
           >
             +
@@ -574,15 +573,16 @@ function ProductSheet({ product, emoji, onClose, onAdd, haptic, tg }: {
   }, [tg, price]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" onClick={onClose}>
       <div className="animate-fade absolute inset-0 bg-black/70" />
-      <div className="animate-sheet relative max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-card pb-6" onClick={(e) => e.stopPropagation()}>
+      <div className="animate-sheet relative max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-card pb-6 sm:max-w-lg sm:rounded-3xl md:max-w-3xl md:pb-0" onClick={(e) => e.stopPropagation()}>
+        <div className="md:grid md:grid-cols-2">
         <div className="relative">
-          <Thumb src={product.image} emoji={emoji} className="aspect-[4/3] w-full" />
+          <Thumb src={product.image} emoji={emoji} className="aspect-[4/3] w-full md:aspect-auto md:h-full md:min-h-[420px]" />
           <button onClick={onClose} className="absolute right-3 top-3 h-9 w-9 rounded-full bg-black/60 text-lg" aria-label="Yopish">✕</button>
         </div>
-        <div className="p-5">
-          <h2 className="text-2xl font-extrabold">{product.name}</h2>
+        <div className="p-5 md:flex md:flex-col md:justify-center md:p-8">
+          <h2 className="text-2xl font-extrabold md:text-3xl">{product.name}</h2>
           {product.description && <p className="mt-2 text-sm text-muted">{product.description}</p>}
 
           {product.sizes.length > 1 && (
@@ -605,6 +605,7 @@ function ProductSheet({ product, emoji, onClose, onAdd, haptic, tg }: {
               Savatga qo&apos;shish · {som(price)}
             </button>
           )}
+        </div>
         </div>
       </div>
     </div>
@@ -666,7 +667,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 function Page({ title, onBack, children }: { title: string; onBack?: () => void; children: React.ReactNode }) {
   return (
-    <div className="animate-fade px-4 pt-5">
+    <div className="animate-fade mx-auto w-full max-w-xl px-4 pt-5 md:pt-8">
       <div className="mb-5 flex items-center gap-3">
         {onBack && <button onClick={onBack} className="rounded-full bg-card-2 px-3 py-1.5 text-sm">←</button>}
         <h1 className="text-xl font-extrabold">{title}</h1>
@@ -697,7 +698,7 @@ function Centered({ emoji, text, action }: { emoji: string; text: string; action
 function FallbackButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <div className="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-ink via-ink to-transparent p-4 pt-8">
-      <button onClick={onClick} className="animate-pop w-full rounded-2xl bg-brand py-4 font-bold shadow-lg shadow-brand/30 active:bg-brand-dark">
+      <button onClick={onClick} className="animate-pop mx-auto block w-full max-w-md rounded-2xl bg-brand py-4 font-bold shadow-lg shadow-brand/30 active:bg-brand-dark">
         {label}
       </button>
     </div>
