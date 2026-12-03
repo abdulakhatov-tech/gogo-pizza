@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { getTg, TgWebApp } from "@/lib/telegram-webapp";
 import { som, STATUS_LABEL } from "@/lib/format";
 
@@ -59,6 +60,7 @@ export default function MiniApp() {
   const [view, setView] = useState<View>("menu");
   const [sheet, setSheet] = useState<{ product: Product; emoji: string } | null>(null);
   const [activeCat, setActiveCat] = useState("");
+  const [search, setSearch] = useState("");
   const [bump, setBump] = useState(0);
 
   // Checkout formasi
@@ -144,6 +146,23 @@ export default function MiniApp() {
   const deliveryFee = type === "delivery" ? shop?.deliveryFee ?? 0 : 0;
   const total = itemsTotal + deliveryFee;
   const belowMin = !!shop?.minOrder && itemsTotal < shop.minOrder;
+
+  // Menyu qidiruvi
+  const q = search.trim().toLowerCase();
+  const shownCategories = useMemo(
+    () =>
+      q
+        ? categories
+            .map((c) => ({
+              ...c,
+              products: c.products.filter(
+                (p) => p.name.toLowerCase().includes(q) || p.description.toLowerCase().includes(q),
+              ),
+            }))
+            .filter((c) => c.products.length > 0)
+        : categories,
+    [categories, q],
+  );
 
   const haptic = useCallback((s: "light" | "medium" = "light") => tg?.HapticFeedback?.impactOccurred(s), [tg]);
 
@@ -317,22 +336,34 @@ export default function MiniApp() {
     <div className={`mx-auto w-full max-w-6xl ${tg ? "pb-6" : "pb-28"}`}>
       {view === "menu" && (
         <>
-          <Header shop={shop} onOrders={() => setView("orders")} hasOrders={!!myOrders?.length || hasWebOrders} />
-          <nav className="sticky top-0 z-20 border-b border-line bg-ink/95 backdrop-blur">
-            <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-3 md:px-6">
-              {categories.map((c) => (
-                <button
-                  key={c.id}
-                  onClick={() => scrollToCat(c.id)}
-                  className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition ${
-                    activeCat === c.id ? "bg-brand text-white" : "bg-card-2 text-muted"
-                  }`}
-                >
-                  {c.emoji} {c.name}
-                </button>
-              ))}
+          <Header shop={shop} onOrders={() => setView("orders")} hasOrders={!!myOrders?.length || hasWebOrders} showHome={!tg} />
+          <div className="sticky top-0 z-20 border-b border-line bg-ink/95 backdrop-blur">
+            <div className="px-4 pt-3 md:px-6">
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="🔍 Taom qidirish..."
+                className="w-full rounded-xl border border-line bg-card px-4 py-2.5 text-sm text-white placeholder:text-muted/60 outline-none focus:border-brand"
+              />
             </div>
-          </nav>
+            {q ? (
+              <div className="h-3" />
+            ) : (
+              <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-3 md:px-6">
+                {categories.map((c) => (
+                  <button
+                    key={c.id}
+                    onClick={() => scrollToCat(c.id)}
+                    className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition ${
+                      activeCat === c.id ? "bg-brand text-white" : "bg-card-2 text-muted"
+                    }`}
+                  >
+                    {c.emoji} {c.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
 
           {!shop.isOpen && (
             <div className="mx-4 mt-4 rounded-2xl border border-gold/30 bg-gold/10 p-4 text-sm text-gold">
@@ -341,8 +372,9 @@ export default function MiniApp() {
           )}
 
           {categories.length === 0 && <Centered emoji="🍕" text="Menyu tez orada qo'shiladi" />}
+          {q && shownCategories.length === 0 && <Centered emoji="🔍" text="Hech narsa topilmadi" />}
 
-          {categories.map((c) => (
+          {shownCategories.map((c) => (
             <section key={c.id} ref={(el) => { sectionRefs.current[c.id] = el; }} className="px-4 pt-6 md:px-6">
               <h2 className="mb-3 text-xl font-extrabold md:text-2xl">{c.emoji} {c.name}</h2>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4 xl:grid-cols-5">
@@ -591,7 +623,7 @@ function Splash() {
   );
 }
 
-function Header({ shop, onOrders, hasOrders }: { shop: Shop; onOrders?: () => void; hasOrders: boolean }) {
+function Header({ shop, onOrders, hasOrders, showHome }: { shop: Shop; onOrders?: () => void; hasOrders: boolean; showHome?: boolean }) {
   return (
     <header className="relative px-4 pb-4 pt-5 md:px-6 md:pt-8 bg-[radial-gradient(ellipse_30%_140%_at_70%_0%,rgba(255,107,0,0.2),transparent_100%)]">
       <div className="relative flex items-center gap-3">
@@ -605,6 +637,9 @@ function Header({ shop, onOrders, hasOrders }: { shop: Shop; onOrders?: () => vo
             {shop.isOpen ? "Ochiq" : "Yopiq"} · {shop.workHours}
           </p>
         </div>
+        {showHome && (
+          <Link href="/" className="rounded-full bg-card-2 p-3 text-lg" aria-label="Bosh sahifa" title="Bosh sahifa">🏠</Link>
+        )}
         {onOrders && (
           <button onClick={onOrders} className="relative rounded-full bg-card-2 p-3 text-lg" aria-label="Buyurtmalarim">
             📦

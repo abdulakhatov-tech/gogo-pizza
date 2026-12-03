@@ -50,11 +50,24 @@ function beep() {
 
 export default function OrdersPage() {
   const [scope, setScope] = useState("active");
+  const [query, setQuery] = useState("");
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [sound, setSound] = useState(false);
   const known = useRef<Set<string> | null>(null);
+
+  // Ovoz sozlamasi qayta ochilganda ham saqlanib qoladi
+  useEffect(() => {
+    try { if (localStorage.getItem("gg_admin_sound") === "1") setSound(true); } catch { /* storage yo'q */ }
+  }, []);
+  const toggleSound = () =>
+    setSound((s) => {
+      const next = !s;
+      try { localStorage.setItem("gg_admin_sound", next ? "1" : "0"); } catch { /* storage yo'q */ }
+      if (next) beep();
+      return next;
+    });
 
   const load = useCallback(async () => {
     try {
@@ -91,6 +104,17 @@ export default function OrdersPage() {
 
   const newCount = orders?.filter((o) => o.status === "new").length ?? 0;
 
+  // Qidiruv: raqam / ism / telefon bo'yicha
+  const q = query.trim().toLowerCase();
+  const digits = q.replace(/\D/g, "");
+  const shown = (orders ?? []).filter((o) =>
+    !q ||
+    String(o.number).includes(q) ||
+    o.customer.name.toLowerCase().includes(q) ||
+    (digits.length > 0 && o.customer.phone.replace(/\D/g, "").includes(digits)),
+  );
+  const revenue = shown.filter((o) => o.status !== "cancelled").reduce((s, o) => s + o.total, 0);
+
   return (
     <div>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -98,7 +122,7 @@ export default function OrdersPage() {
           Buyurtmalar {newCount > 0 && <span className="ml-2 rounded-full bg-brand px-2.5 py-0.5 text-sm">{newCount} yangi</span>}
         </h1>
         <div className="flex items-center gap-2">
-          <button onClick={() => { setSound((s) => !s); if (!sound) beep(); }}
+          <button onClick={toggleSound}
             className={`rounded-xl px-3 py-2 text-sm ${sound ? "bg-green-500/15 text-green-300" : "bg-card-2 text-muted"}`}>
             {sound ? "🔔 Ovoz yoqiq" : "🔕 Ovoz o'chiq"}
           </button>
@@ -113,6 +137,30 @@ export default function OrdersPage() {
         </div>
       </div>
 
+      {/* Qidiruv + umumiy hisob */}
+      {orders !== null && orders.length > 0 && (
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted">🔍</span>
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Raqam, ism yoki telefon bo'yicha qidirish"
+              className="w-full rounded-xl border border-line bg-card-2 py-2.5 pl-9 pr-9 text-sm outline-none focus:border-brand"
+            />
+            {query && (
+              <button onClick={() => setQuery("")} aria-label="Tozalash"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-0.5 text-muted hover:bg-card">✕</button>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-4 rounded-xl bg-card-2 px-4 py-2.5 text-sm">
+            <span><span className="font-bold">{shown.length}</span> <span className="text-muted">buyurtma</span></span>
+            <span className="h-4 w-px bg-line" />
+            <span><span className="font-bold text-gold">{som(revenue)}</span></span>
+          </div>
+        </div>
+      )}
+
       {error && <p className="mb-4 text-sm text-red-300">{error}</p>}
       {orders === null && <p className="text-muted">Yuklanmoqda...</p>}
       {orders?.length === 0 && (
@@ -120,9 +168,12 @@ export default function OrdersPage() {
           {scope === "active" ? "Hozircha faol buyurtma yo'q ☕" : "Buyurtma topilmadi"}
         </Card>
       )}
+      {orders !== null && orders.length > 0 && shown.length === 0 && (
+        <Card className="py-12 text-center text-muted">🔍 &quot;{query}&quot; bo&apos;yicha hech narsa topilmadi</Card>
+      )}
 
       <div className="grid gap-4 md:grid-cols-2">
-        {orders?.map((o) => (
+        {shown.map((o) => (
           <Card key={o._id} className={`border-2 ${STATUS_STYLE[o.status]}`}>
             <div className="flex items-start justify-between gap-2">
               <div>
