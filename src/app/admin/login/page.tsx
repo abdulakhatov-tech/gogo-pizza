@@ -36,13 +36,28 @@ export default function LoginPage() {
         </div>
         <label className="block">
           <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted">Rol</span>
-          <select value={role} onChange={(e) => setRole(e.target.value)} className={inputCls}>
-            {ROLES.map((r) => (
-              <option key={r} value={r}>{ROLE_LABELS[r]}</option>
-            ))}
-          </select>
+          <div className="relative">
+            <select
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              className={`${inputCls} cursor-pointer appearance-none pr-10`}
+            >
+              {ROLES.map((r) => (
+                <option key={r} value={r} className="bg-ink text-white">{ROLE_LABELS[r]}</option>
+              ))}
+            </select>
+            <svg
+              className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+              viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"
+            >
+              <path d="M6 8l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </div>
         </label>
-        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Parol" className={inputCls} autoFocus />
+        <div>
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Parol" className={inputCls} autoFocus />
+          <p className="mt-1.5 text-xs text-muted">Har rolning o&apos;z paroli bor — tanlangan rolga mos parolni kiriting.</p>
+        </div>
         <ErrorText text={error} />
         <Button disabled={loading || !password} className="w-full">{loading ? "Tekshirilmoqda..." : "Kirish"}</Button>
       </form>
