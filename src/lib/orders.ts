@@ -37,6 +37,7 @@ export const orderInputSchema = z.object({
   phone: z.string().trim().regex(/^\+?\d[\d\s-]{8,16}$/, "Telefon raqam noto'g'ri"),
   type: z.enum(["delivery", "pickup"]),
   address: z.string().trim().max(300).optional(),
+  location: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).optional(),
   comment: z.string().trim().max(300).optional(),
   payment: z.enum(PAYMENT_METHODS),
 });
@@ -73,7 +74,9 @@ export async function createOrder(user: TgUser | null, input: OrderInput, meta: 
   await connectDB();
   const settings = await getSettings();
   if (!settings.isOpen) throw new OrderError("Hozir buyurtma qabul qilinmayapti. Ish vaqti: " + settings.workHours);
-  if (input.type === "delivery" && !input.address) throw new OrderError("Yetkazib berish manzilini kiriting");
+  if (input.type === "delivery" && !input.address && !input.location) {
+    throw new OrderError("Yetkazib berish manzilini kiriting yoki joylashuvni yuboring");
+  }
 
   const isWeb = user === null;
   const ipHash = meta.ip ? createHash("sha256").update(meta.ip).digest("hex").slice(0, 32) : undefined;
@@ -105,6 +108,7 @@ export async function createOrder(user: TgUser | null, input: OrderInput, meta: 
     items,
     type: input.type,
     address: input.type === "delivery" ? input.address : undefined,
+    location: input.type === "delivery" ? input.location : undefined,
     comment: input.comment || undefined,
     payment: input.payment,
     itemsTotal,
@@ -160,7 +164,10 @@ export function adminOrderText(o: OrderDoc) {
   return [
     `🧾 Buyurtma #${o.number}  •  ${formatTime(o.createdAt)}${o.source === "web" ? "  •  🌐 Sayt" : ""}`,
     `👤 ${o.customer?.name} — ${o.customer?.phone}`,
-    o.type === "delivery" ? `🚗 Yetkazib berish: ${o.address}` : "🏃 Olib ketish",
+    o.type === "delivery" ? `🚗 Yetkazib berish: ${o.address || "xarita bo'yicha"}` : "🏃 Olib ketish",
+    o.type === "delivery" && o.location
+      ? `📍 Xarita: https://maps.google.com/?q=${o.location.lat},${o.location.lng}`
+      : "",
     `💰 ${PAYMENT_LABEL[o.payment]}`,
     o.comment ? `💬 ${o.comment}` : "",
     "",

@@ -50,8 +50,9 @@ export function getBot() {
     const s = await getSettings();
     const caption =
       `🍕 ${s.shopName}\n🔥 ${s.slogan}\n\n` +
-      `Assalomu alaykum, ${ctx.from?.first_name}! Menyuni ochib, bir necha bosishda buyurtma bering 👇\n\n` +
-      `🕙 Ish vaqti: ${s.workHours}\n📞 ${s.phone}`;
+      `Assalomu alaykum, ${ctx.from?.first_name}! Menyuni ochib, bir necha bosishda buyurtma bering 👇\n` +
+      `🚗 Yetkazib berish yoki 🏃 olib ketish — o'zingizga qulayini tanlang.\n\n` +
+      `🕙 Ish vaqti: ${s.workHours}\n📍 ${s.address}\n📞 ${s.phone}`;
     try {
       await ctx.replyWithPhoto(new InputFile(path.join(process.cwd(), "public", "logo.png")), {
         caption,

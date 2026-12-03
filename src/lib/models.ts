@@ -79,6 +79,7 @@ const orderSchema = new Schema(
     items: [orderItemSchema],
     type: { type: String, enum: ["delivery", "pickup"], required: true },
     address: String,
+    location: { lat: Number, lng: Number },
     comment: String,
     payment: { type: String, enum: PAYMENT_METHODS, required: true },
     itemsTotal: Number,

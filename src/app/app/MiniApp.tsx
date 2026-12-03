@@ -66,6 +66,8 @@ export default function MiniApp() {
   const [phone, setPhone] = useState("+998 ");
   const [type, setType] = useState<"delivery" | "pickup">("delivery");
   const [address, setAddress] = useState("");
+  const [geo, setGeo] = useState<{ lat: number; lng: number } | null>(null);
+  const [geoStatus, setGeoStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
   const [comment, setComment] = useState("");
   const [payment, setPayment] = useState<Payment>("cash");
   const [submitting, setSubmitting] = useState(false);
@@ -145,6 +147,20 @@ export default function MiniApp() {
 
   const haptic = useCallback((s: "light" | "medium" = "light") => tg?.HapticFeedback?.impactOccurred(s), [tg]);
 
+  const requestLocation = useCallback(() => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) { setGeoStatus("error"); return; }
+    setGeoStatus("loading");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setGeo({ lat: +pos.coords.latitude.toFixed(6), lng: +pos.coords.longitude.toFixed(6) });
+        setGeoStatus("done");
+        haptic("medium");
+      },
+      () => setGeoStatus("error"),
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+    );
+  }, [haptic]);
+
   const addToCart = (productId: string, sizeIndex: number, qty: number) => {
     setCart((c) => {
       const i = c.findIndex((l) => l.productId === productId && l.sizeIndex === sizeIndex);
@@ -171,7 +187,7 @@ export default function MiniApp() {
     setFormError("");
     if (!name.trim()) return setFormError("Ismingizni kiriting");
     if (phone.replace(/\D/g, "").length < 9) return setFormError("Telefon raqamingizni to'liq kiriting");
-    if (type === "delivery" && address.trim().length < 3) return setFormError("Yetkazib berish manzilini kiriting");
+    if (type === "delivery" && address.trim().length < 3 && !geo) return setFormError("Manzilni kiriting yoki joylashuvni yuboring");
     if (belowMin) return setFormError(`Minimal buyurtma: ${som(shop!.minOrder)}`);
 
     setSubmitting(true);
@@ -184,6 +200,7 @@ export default function MiniApp() {
           items: lines.map((l) => ({ productId: l.productId, sizeIndex: l.sizeIndex, qty: l.qty })),
           name, phone, type, payment,
           address: type === "delivery" ? address : undefined,
+          location: type === "delivery" && geo ? geo : undefined,
           comment: comment || undefined,
         }),
       });
@@ -198,6 +215,8 @@ export default function MiniApp() {
       }
       setCart([]);
       setComment("");
+      setGeo(null);
+      setGeoStatus("idle");
       setView("done");
       setMyOrders(null);
     } catch (e) {
@@ -207,7 +226,7 @@ export default function MiniApp() {
       setSubmitting(false);
       tg?.MainButton.hideProgress();
     }
-  }, [tg, name, phone, type, address, comment, payment, lines, belowMin, shop]);
+  }, [tg, name, phone, type, address, geo, comment, payment, lines, belowMin, shop]);
 
   const loadMyOrders = useCallback(async () => {
     if (tg) {
@@ -414,10 +433,37 @@ export default function MiniApp() {
           </Field>
 
           {type === "delivery" ? (
-            <Field label="Manzil">
-              <textarea value={address} onChange={(e) => setAddress(e.target.value)} rows={2} className={inputCls}
-                placeholder="Mahalla, ko'cha, uy raqami, mo'ljal" />
-            </Field>
+            <>
+              <Field label="Manzil">
+                <textarea value={address} onChange={(e) => setAddress(e.target.value)} rows={2} className={inputCls}
+                  placeholder="Mahalla, ko'cha, uy raqami, mo'ljal" />
+              </Field>
+              <div className="-mt-2 mb-4">
+                <button
+                  type="button"
+                  onClick={requestLocation}
+                  disabled={geoStatus === "loading"}
+                  className={`flex w-full items-center justify-center gap-2 rounded-xl border py-3 text-sm font-semibold transition disabled:opacity-60 ${
+                    geo ? "border-green-500/50 bg-green-500/10 text-green-300" : "border-line bg-card-2 text-muted"
+                  }`}
+                >
+                  {geoStatus === "loading" ? "📍 Aniqlanmoqda..." : geo ? "✅ Joylashuv biriktirildi" : "📍 Joriy joylashuvni yuborish"}
+                </button>
+                {geo && (
+                  <div className="mt-1.5 flex items-center justify-between text-xs">
+                    <a href={`https://maps.google.com/?q=${geo.lat},${geo.lng}`} target="_blank" rel="noopener noreferrer" className="text-brand">
+                      Xaritada tekshirish →
+                    </a>
+                    <button type="button" onClick={() => { setGeo(null); setGeoStatus("idle"); }} className="text-muted">
+                      Bekor qilish
+                    </button>
+                  </div>
+                )}
+                {geoStatus === "error" && (
+                  <p className="mt-1.5 text-xs text-gold">Joylashuvni olib bo&apos;lmadi. Brauzerda ruxsat bering yoki manzilni qo&apos;lda yozing.</p>
+                )}
+              </div>
+            </>
           ) : (
             <p className="mb-4 rounded-xl bg-card p-3 text-sm text-muted">📍 Olib ketish manzili: {shop.address}</p>
           )}

@@ -10,7 +10,7 @@ interface Order {
   source?: "telegram" | "web";
   customer: { name: string; phone: string; tgId: number };
   items: { name: string; size: string; price: number; qty: number }[];
-  address?: string; comment?: string; payment: string;
+  address?: string; location?: { lat: number; lng: number }; comment?: string; payment: string;
   deliveryFee: number; total: number; createdAt: string;
 }
 
@@ -137,7 +137,21 @@ export default function OrdersPage() {
 
             <div className="mt-3 space-y-1 text-sm">
               <div>👤 {o.customer.name} · <a href={`tel:${o.customer.phone.replace(/\s/g, "")}`} className="text-brand">{o.customer.phone}</a></div>
-              <div>{o.type === "delivery" ? `🚗 ${o.address}` : "🏃 Olib ketadi"}</div>
+              <div>
+                {o.type === "delivery" ? (
+                  <>
+                    🚗 {o.address || "xarita bo'yicha"}
+                    {o.location && (
+                      <>
+                        {" · "}
+                        <a href={`https://maps.google.com/?q=${o.location.lat},${o.location.lng}`} target="_blank" rel="noopener noreferrer" className="text-brand">
+                          📍 Xaritada
+                        </a>
+                      </>
+                    )}
+                  </>
+                ) : "🏃 Olib ketadi"}
+              </div>
               <div>{PAYMENT_LABEL[o.payment]}</div>
               {o.comment && <div className="rounded-lg bg-gold/10 px-2 py-1 text-gold">💬 {o.comment}</div>}
             </div>
