@@ -42,7 +42,7 @@ export default async function Home() {
   const telHref = `tel:${shop.phone.replace(/[^\d+]/g, "")}`;
 
   return (
-    <main className="min-h-dvh bg-ink text-white">
+    <main className="flex min-h-dvh flex-col bg-ink text-white">
       {/* Hero */}
       <section className="relative overflow-hidden">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_80%_at_50%_-10%,rgba(255,107,0,0.25),transparent_70%)]" />
@@ -133,7 +133,7 @@ export default async function Home() {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-line px-6 py-8 text-center text-xs text-muted">
+      <footer className="mt-auto border-t border-line px-6 py-8 text-center text-xs text-muted">
         <p>© {new Date().getFullYear()} {shop.shopName}</p>
         <Link href="/admin" className="mt-2 inline-block text-muted/70 transition hover:text-muted">
           Xodimlar kirishi →

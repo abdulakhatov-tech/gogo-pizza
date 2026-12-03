@@ -37,8 +37,21 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
             </Link>
           ))}
         </nav>
-        <button onClick={logout} className="mt-auto rounded-xl px-3 py-2.5 text-left text-sm text-muted hover:bg-card-2">↪ Chiqish</button>
+        <div className="mt-auto space-y-1">
+          <Link href="/" className="block rounded-xl px-3 py-2.5 text-sm text-muted hover:bg-card-2">🌐 Saytga o&apos;tish</Link>
+          <button onClick={logout} className="w-full rounded-xl px-3 py-2.5 text-left text-sm text-muted hover:bg-card-2">↪ Chiqish</button>
+        </div>
       </aside>
+
+      {/* Telefon: yuqori panel */}
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-card px-4 py-3 md:hidden">
+        <div className="flex items-center gap-2">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.png" alt="" className="h-8 w-8 rounded-full" />
+          <span className="text-sm font-extrabold">GoGo Pizza <span className="font-normal text-muted">Admin</span></span>
+        </div>
+        <Link href="/" className="rounded-lg bg-card-2 px-3 py-1.5 text-xs font-semibold text-muted" aria-label="Saytga o'tish">🌐 Sayt</Link>
+      </header>
 
       <main className="mx-auto max-w-5xl p-4 md:p-8">{children}</main>
 

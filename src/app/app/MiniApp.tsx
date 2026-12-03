@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { getTg, TgWebApp } from "@/lib/telegram-webapp";
 import { som, STATUS_LABEL } from "@/lib/format";
 
@@ -317,7 +318,7 @@ export default function MiniApp() {
     <div className={`mx-auto w-full max-w-6xl ${tg ? "pb-6" : "pb-28"}`}>
       {view === "menu" && (
         <>
-          <Header shop={shop} onOrders={() => setView("orders")} hasOrders={!!myOrders?.length || hasWebOrders} />
+          <Header shop={shop} onOrders={() => setView("orders")} hasOrders={!!myOrders?.length || hasWebOrders} showHome={!tg} />
           <nav className="sticky top-0 z-20 border-b border-line bg-ink/95 backdrop-blur">
             <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-3 md:px-6">
               {categories.map((c) => (
@@ -591,7 +592,7 @@ function Splash() {
   );
 }
 
-function Header({ shop, onOrders, hasOrders }: { shop: Shop; onOrders?: () => void; hasOrders: boolean }) {
+function Header({ shop, onOrders, hasOrders, showHome }: { shop: Shop; onOrders?: () => void; hasOrders: boolean; showHome?: boolean }) {
   return (
     <header className="relative px-4 pb-4 pt-5 md:px-6 md:pt-8 bg-[radial-gradient(ellipse_30%_140%_at_70%_0%,rgba(255,107,0,0.2),transparent_100%)]">
       <div className="relative flex items-center gap-3">
@@ -605,6 +606,9 @@ function Header({ shop, onOrders, hasOrders }: { shop: Shop; onOrders?: () => vo
             {shop.isOpen ? "Ochiq" : "Yopiq"} · {shop.workHours}
           </p>
         </div>
+        {showHome && (
+          <Link href="/" className="rounded-full bg-card-2 p-3 text-lg" aria-label="Bosh sahifa" title="Bosh sahifa">🏠</Link>
+        )}
         {onOrders && (
           <button onClick={onOrders} className="relative rounded-full bg-card-2 p-3 text-lg" aria-label="Buyurtmalarim">
             📦
