@@ -92,6 +92,8 @@ const orderSchema = new Schema(
     history: [{ status: String, at: Date, by: String, _id: false }],
     adminMessageId: Number,
     adminChatId: Number,
+    // Qabul qilinmay turgani uchun adminlarga eslatma yuborilgan vaqt (bir marta)
+    staleNotifiedAt: { type: Date, select: false },
   },
   { timestamps: true },
 );

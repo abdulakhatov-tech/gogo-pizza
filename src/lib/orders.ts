@@ -250,3 +250,59 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus, by
   await Promise.allSettled(tasks);
   return updated;
 }
+
+// ---------- Qabul qilinmagan buyurtmalar uchun eslatma ----------
+/** Shuncha daqiqa "new" holatda tursa, adminlarga eslatma yuboriladi */
+export const STALE_REMIND_MINUTES = 7;
+/** Bundan eski "new" buyurtmalar (tashlab ketilgan/test) eslatilmaydi */
+const STALE_MAX_AGE_MINUTES = 180;
+
+/**
+ * "new" holatida STALE_REMIND_MINUTES daqiqadan ko'proq turgan buyurtmalar uchun
+ * admin guruhiga bir martalik eslatma yuboradi (qabul tugmalari bilan).
+ * Cron orqali ham, admin panel so'rovi orqali ham xavfsiz chaqirilishi mumkin.
+ */
+export async function remindStaleOrders() {
+  await connectDB();
+  const chatId = await adminChatId();
+  if (!chatId) return { reminded: 0 };
+
+  const now = Date.now();
+  const stale = await Order.find({
+    status: "new",
+    createdAt: { $lte: new Date(now - STALE_REMIND_MINUTES * 60_000), $gte: new Date(now - STALE_MAX_AGE_MINUTES * 60_000) },
+    staleNotifiedAt: { $exists: false },
+  })
+    .select("+staleNotifiedAt")
+    .lean<OrderDoc[]>();
+
+  const api = tgApi();
+  let reminded = 0;
+  for (const o of stale) {
+    // Atomik belgilash: ikki jarayon bir vaqtda yubormasligi uchun
+    const res = await Order.updateOne(
+      { _id: o._id, status: "new", staleNotifiedAt: { $exists: false } },
+      { staleNotifiedAt: new Date() },
+    );
+    if (res.modifiedCount !== 1) continue;
+
+    const mins = Math.round((now - new Date(o.createdAt).getTime()) / 60_000);
+    const text =
+      `⏰ DIQQAT: #${o.number} buyurtma ${mins} daqiqadan beri qabul qilinmadi!\n` +
+      `👤 ${o.customer?.name} — ${o.customer?.phone}\n` +
+      `💰 ${som(o.total ?? 0)}\n\n` +
+      `Iltimos, tezda qabul qiling yoki mijoz bilan bog'laning.`;
+    try {
+      await api.sendMessage(chatId, text, {
+        reply_markup: adminOrderKeyboard(o),
+        ...(o.adminChatId === chatId && o.adminMessageId
+          ? { reply_parameters: { message_id: o.adminMessageId, allow_sending_without_reply: true } }
+          : {}),
+      });
+      reminded++;
+    } catch {
+      /* yuborilmasa ham buyurtma belgilangan, qayta spam bo'lmaydi */
+    }
+  }
+  return { reminded };
+}
