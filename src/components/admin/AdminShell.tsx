@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { createContext, useContext } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Role, ROLE_LABELS, roleAtLeast } from "@/lib/roles";
 
 const RoleContext = createContext<Role | null>(null);
@@ -19,14 +19,14 @@ const NAV: { href: string; label: string; icon: string; min: Role }[] = [
 
 export default function AdminShell({ role, children }: { role: Role | null; children: React.ReactNode }) {
   const path = usePathname();
-  const router = useRouter();
   if (path === "/admin/login") return <div className="min-h-dvh bg-ink text-white">{children}</div>;
 
   const nav = NAV.filter((n) => roleAtLeast(role, n.min));
 
   const logout = async () => {
     await fetch("/api/admin/logout", { method: "POST" });
-    router.push("/admin/login");
+    // To'liq navigatsiya — authed layout holati butunlay tozalansin
+    window.location.href = "/admin/login";
   };
 
   return (
