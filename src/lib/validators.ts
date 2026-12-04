@@ -34,5 +34,6 @@ export const settingsInput = z.object({
   deliveryFee: z.number().int().min(0),
   minOrder: z.number().int().min(0),
   isOpen: z.boolean(),
+  instagram: z.string().trim().max(200),
   adminChatId: z.number().int().nullable(),
 });

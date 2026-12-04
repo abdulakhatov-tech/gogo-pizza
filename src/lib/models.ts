@@ -113,6 +113,7 @@ const settingsSchema = new Schema({
   deliveryFee: { type: Number, default: 5000 },
   minOrder: { type: Number, default: 0 },
   isOpen: { type: Boolean, default: true },
+  instagram: { type: String, default: "" },
   adminChatId: { type: Number, default: null },
 });
 
