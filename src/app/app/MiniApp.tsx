@@ -429,7 +429,7 @@ export default function MiniApp() {
               </div>
             </section>
           ))}
-          <footer className="px-4 pb-4 pt-10 text-center text-xs text-muted">
+          <footer className="px-4 pb-8 pt-14 text-center text-xs text-muted md:pt-20">
             📍 {shop.address} · 📞 {shop.phone}
           </footer>
         </>
