@@ -39,8 +39,12 @@ export default function SettingsPage() {
   const setup = async () => {
     setSetupMsg("Ulanmoqda...");
     try {
-      const r = await api<{ webhook: string }>("/api/admin/setup", { method: "POST" });
-      setSetupMsg(`✅ Bot ulandi: ${r.webhook}`);
+      const r = await api<{ webhook: string; bot: string | null; menuWarning: string | null }>("/api/admin/setup", { method: "POST" });
+      let msg = `✅ Bot ulandi${r.bot ? `: @${r.bot}` : ""}`;
+      if (r.menuWarning) {
+        msg += `\n⚠️ Telegramdagi "Menyu" tugmasi (Mini App) o'rnatilmadi: ${r.menuWarning}. Vaqtincha oddiy menyu qoldirildi.`;
+      }
+      setSetupMsg(msg);
     } catch (e) { setSetupMsg(`❌ ${(e as Error).message}`); }
   };
 
@@ -89,7 +93,7 @@ export default function SettingsPage() {
           Saytni serverga joylagandan keyin bir marta bosing: webhook, chat pastidagi &quot;🍕 Menyu&quot; tugmasi va buyruqlar sozlanadi.
         </p>
         <Button variant="ghost" onClick={setup}>Botni ulash</Button>
-        {setupMsg && <p className="break-all text-sm">{setupMsg}</p>}
+        {setupMsg && <p className="whitespace-pre-line break-words text-sm">{setupMsg}</p>}
       </Card>
     </div>
   );
