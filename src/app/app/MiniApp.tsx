@@ -62,6 +62,8 @@ export default function MiniApp() {
   const [activeCat, setActiveCat] = useState("");
   const [search, setSearch] = useState("");
   const [bump, setBump] = useState(0);
+  const [toast, setToast] = useState("");
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Checkout formasi
   const [name, setName] = useState("");
@@ -166,6 +168,13 @@ export default function MiniApp() {
 
   const haptic = useCallback((s: "light" | "medium" = "light") => tg?.HapticFeedback?.impactOccurred(s), [tg]);
 
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(""), 1800);
+  }, []);
+  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
+
   const requestLocation = useCallback(() => {
     if (typeof navigator === "undefined" || !navigator.geolocation) { setGeoStatus("error"); return; }
     setGeoStatus("loading");
@@ -190,6 +199,8 @@ export default function MiniApp() {
     });
     setBump((b) => b + 1);
     haptic("medium");
+    const p = productById.get(productId);
+    if (p) showToast(`${p.name} savatga qo'shildi`);
   };
   const changeQty = (productId: string, sizeIndex: number, delta: number) => {
     haptic();
@@ -334,6 +345,16 @@ export default function MiniApp() {
 
   return (
     <div className={`mx-auto w-full max-w-6xl ${tg ? "pb-6" : "pb-28"}`}>
+      {toast && (
+        <div className="animate-toast pointer-events-none fixed inset-x-0 bottom-24 z-[60] flex justify-center px-4">
+          <div className="flex items-center gap-2 rounded-full bg-green-500 px-4 py-2.5 text-sm font-bold text-white shadow-xl shadow-green-500/40">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 shrink-0" aria-hidden="true">
+              <path d="M5 13l4 4L19 7" />
+            </svg>
+            <span className="line-clamp-1 max-w-[75vw]">{toast}</span>
+          </div>
+        </div>
+      )}
       {view === "menu" && (
         <>
           <Header shop={shop} onOrders={() => setView("orders")} hasOrders={!!myOrders?.length || hasWebOrders} showHome={!tg} />
@@ -345,8 +366,18 @@ export default function MiniApp() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Taom qidirish..."
-                  className="w-full rounded-2xl border border-line bg-card py-3 pl-11 pr-4 text-sm text-white placeholder:text-muted/60 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/25"
+                  className="w-full rounded-2xl border border-line bg-card py-3 pl-11 pr-11 text-sm text-white placeholder:text-muted/60 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/25"
                 />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    aria-label="Qidiruvni tozalash"
+                    className="absolute right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-card-2 text-xs text-muted transition hover:text-white"
+                  >
+                    ✕
+                  </button>
+                )}
               </div>
             </div>
             {q ? (
@@ -377,7 +408,9 @@ export default function MiniApp() {
           )}
 
           {categories.length === 0 && <Centered emoji="🍕" text="Menyu tez orada qo'shiladi" />}
-          {q && shownCategories.length === 0 && <Centered emoji="🔍" text="Hech narsa topilmadi" />}
+          {q && shownCategories.length === 0 && (
+            <Centered emoji="🔍" text={`"${search.trim()}" bo'yicha hech narsa topilmadi`} action={{ label: "Qidiruvni tozalash", onClick: () => setSearch("") }} />
+          )}
 
           {shownCategories.map((c) => (
             <section key={c.id} ref={(el) => { sectionRefs.current[c.id] = el; }} className="px-4 pt-6 md:px-6">
@@ -674,6 +707,19 @@ function ProductCard({ product, emoji, inCart, onOpen, onQuickAdd }: {
   product: Product; emoji: string; inCart: number; onOpen: () => void; onQuickAdd: () => void;
 }) {
   const minPrice = Math.min(...product.sizes.map((s) => s.price));
+  const [added, setAdded] = useState(false);
+  const addedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (addedTimer.current) clearTimeout(addedTimer.current); }, []);
+  const handleAdd = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onQuickAdd();
+    // Faqat bitta o'lchamli mahsulot to'g'ridan qo'shiladi — shunda ✓ ko'rsatamiz
+    if (product.sizes.length === 1) {
+      setAdded(true);
+      if (addedTimer.current) clearTimeout(addedTimer.current);
+      addedTimer.current = setTimeout(() => setAdded(false), 1100);
+    }
+  };
   return (
     <div
       className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-sm transition duration-200 hover:-translate-y-1 hover:border-brand/40 hover:shadow-xl hover:shadow-black/40"
@@ -692,15 +738,21 @@ function ProductCard({ product, emoji, inCart, onOpen, onQuickAdd }: {
         <div className="mt-auto flex items-center justify-between gap-1 pt-3">
           <span className="min-w-0 whitespace-nowrap text-[15px] font-extrabold text-gold">{som(minPrice)}</span>
           <button
-            onClick={(e) => { e.stopPropagation(); onQuickAdd(); }}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand shadow-md shadow-brand/30 transition hover:bg-brand-dark active:scale-90"
+            onClick={handleAdd}
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full shadow-md transition active:scale-90 ${added ? "bg-green-500 shadow-green-500/40" : "bg-brand shadow-brand/30 hover:bg-brand-dark"}`}
             aria-label="Savatga qo'shish"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px]" aria-hidden="true">
-              <circle cx="9" cy="20" r="1.4" />
-              <circle cx="18" cy="20" r="1.4" />
-              <path d="M2.5 3h2l2.3 11.4a1.6 1.6 0 0 0 1.6 1.3h8.1a1.6 1.6 0 0 0 1.6-1.3L21 7H6" />
-            </svg>
+            {added ? (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="animate-pop h-[18px] w-[18px]" aria-hidden="true">
+                <path d="M5 13l4 4L19 7" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px]" aria-hidden="true">
+                <circle cx="9" cy="20" r="1.4" />
+                <circle cx="18" cy="20" r="1.4" />
+                <path d="M2.5 3h2l2.3 11.4a1.6 1.6 0 0 0 1.6 1.3h8.1a1.6 1.6 0 0 0 1.6-1.3L21 7H6" />
+              </svg>
+            )}
           </button>
         </div>
       </div>
