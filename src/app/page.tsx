@@ -235,7 +235,7 @@ export default async function Home() {
       </section>
 
       {/* Footer */}
-      <SiteFooter shopName={shop.shopName} phone={shop.phone} botUsername={botUsername} instagram={shop.instagram} />
+      <SiteFooter shopName={shop.shopName} phone={shop.phone} botUsername={botUsername} instagram={shop.instagram} className="mt-auto" />
     </main>
   );
 }
