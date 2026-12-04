@@ -430,7 +430,7 @@ export default function MiniApp() {
               </div>
             </section>
           ))}
-          <SiteFooter shopName={shop.name} phone={shop.phone} botUsername={shop.botUsername} instagram={shop.instagram} className="pt-10" />
+          <SiteFooter shopName={shop.name} phone={shop.phone} botUsername={shop.botUsername} instagram={shop.instagram} className="mt-12" />
         </>
       )}
 

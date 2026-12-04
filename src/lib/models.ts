@@ -137,6 +137,8 @@ const settingsSchema = new Schema({
   minOrder: { type: Number, default: 0 },
   isOpen: { type: Boolean, default: true },
   instagram: { type: String, default: "" },
+  // Bot ulanganda (getMe) saqlanadi — footer va havolalar uchun
+  botUsername: { type: String, default: "" },
   adminChatId: { type: Number, default: null },
 });
 
