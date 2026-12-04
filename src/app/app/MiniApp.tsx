@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { getTg, TgWebApp } from "@/lib/telegram-webapp";
-import { som, STATUS_LABEL } from "@/lib/format";
+import { discountedPrice, som, STATUS_LABEL } from "@/lib/format";
 
 // ---------- Tiplar ----------
 interface Size { label: string; price: number }
-interface Product { id: string; name: string; description: string; image: string | null; sizes: Size[] }
+interface Product { id: string; name: string; description: string; image: string | null; discountPercent: number; sizes: Size[] }
 interface CategoryT { id: string; name: string; emoji: string; products: Product[] }
 interface Shop {
   name: string; slogan: string; phone: string; address: string; workHours: string;
@@ -138,12 +138,12 @@ export default function MiniApp() {
         .map((l) => {
           const p = productById.get(l.productId);
           const size = p?.sizes[l.sizeIndex];
-          return p && size ? { ...l, product: p, size } : null;
+          return p && size ? { ...l, product: p, size, price: discountedPrice(size.price, p.discountPercent) } : null;
         })
         .filter((x): x is NonNullable<typeof x> => x !== null),
     [cart, productById],
   );
-  const itemsTotal = lines.reduce((s, l) => s + l.size.price * l.qty, 0);
+  const itemsTotal = lines.reduce((s, l) => s + l.price * l.qty, 0);
   const itemsCount = lines.reduce((s, l) => s + l.qty, 0);
   const deliveryFee = type === "delivery" ? shop?.deliveryFee ?? 0 : 0;
   const total = itemsTotal + deliveryFee;
@@ -448,7 +448,10 @@ export default function MiniApp() {
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-semibold">{l.product.name}</div>
                       {l.size.label && <div className="text-xs text-muted">{l.size.label}</div>}
-                      <div className="mt-1 text-sm font-bold text-gold">{som(l.size.price * l.qty)}</div>
+                      <div className="mt-1 flex items-center gap-2 text-sm">
+                        {l.product.discountPercent > 0 && <span className="text-xs text-muted line-through">{som(l.size.price * l.qty)}</span>}
+                        <span className="font-bold text-gold">{som(l.price * l.qty)}</span>
+                      </div>
                     </div>
                     <Stepper qty={l.qty} onMinus={() => changeQty(l.productId, l.sizeIndex, -1)} onPlus={() => changeQty(l.productId, l.sizeIndex, 1)} />
                   </div>
@@ -707,6 +710,8 @@ function ProductCard({ product, emoji, inCart, onOpen, onQuickAdd }: {
   product: Product; emoji: string; inCart: number; onOpen: () => void; onQuickAdd: () => void;
 }) {
   const minPrice = Math.min(...product.sizes.map((s) => s.price));
+  const discount = product.discountPercent ?? 0;
+  const discMin = discountedPrice(minPrice, discount);
   const [added, setAdded] = useState(false);
   const addedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (addedTimer.current) clearTimeout(addedTimer.current); }, []);
@@ -731,12 +736,22 @@ function ProductCard({ product, emoji, inCart, onOpen, onQuickAdd }: {
         {inCart > 0 && (
           <span className="absolute left-2 top-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-2 text-xs font-bold shadow-md shadow-brand/40">{inCart}</span>
         )}
+        {discount > 0 && (
+          <span className="absolute right-2 top-2 rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-extrabold shadow-md shadow-red-500/40">−{discount}%</span>
+        )}
       </div>
       <div className="flex flex-1 flex-col p-2.5 sm:p-3">
         <h3 className="line-clamp-2 text-sm font-bold leading-tight">{product.name}</h3>
         {product.description && <p className="mt-1 line-clamp-2 text-xs text-muted">{product.description}</p>}
         <div className="mt-auto flex items-center justify-between gap-1 pt-3">
-          <span className="min-w-0 whitespace-nowrap text-[15px] font-extrabold text-gold">{som(minPrice)}</span>
+          {discount > 0 ? (
+            <span className="flex min-w-0 flex-col leading-tight">
+              <span className="text-[11px] text-muted line-through">{som(minPrice)}</span>
+              <span className="text-[15px] font-extrabold text-gold">{som(discMin)}</span>
+            </span>
+          ) : (
+            <span className="min-w-0 whitespace-nowrap text-[15px] font-extrabold text-gold">{som(minPrice)}</span>
+          )}
           <button
             onClick={handleAdd}
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full shadow-md transition active:scale-90 ${added ? "bg-green-500 shadow-green-500/40" : "bg-brand shadow-brand/30 hover:bg-brand-dark"}`}
@@ -766,7 +781,9 @@ function ProductSheet({ product, emoji, onClose, onAdd, haptic, tg }: {
 }) {
   const [sizeIndex, setSizeIndex] = useState(0);
   const [qty, setQty] = useState(1);
-  const price = product.sizes[sizeIndex].price * qty;
+  const discount = product.discountPercent ?? 0;
+  const origPrice = product.sizes[sizeIndex].price * qty;
+  const price = discountedPrice(product.sizes[sizeIndex].price, discount) * qty;
 
   const addRef = useRef(() => onAdd(sizeIndex, qty));
   addRef.current = () => onAdd(sizeIndex, qty);
@@ -787,6 +804,9 @@ function ProductSheet({ product, emoji, onClose, onAdd, haptic, tg }: {
         <div className="md:grid md:grid-cols-2">
         <div className="relative">
           <Thumb src={product.image} emoji={emoji} emojiSize="text-7xl sm:text-8xl" className="aspect-[4/3] w-full md:aspect-auto md:h-full md:min-h-[420px]" />
+          {discount > 0 && (
+            <span className="absolute left-3 top-3 rounded-full bg-red-500 px-2.5 py-1 text-xs font-extrabold shadow-md shadow-red-500/40">−{discount}%</span>
+          )}
           <button onClick={onClose} className="absolute right-3 top-3 h-9 w-9 rounded-full bg-black/60 text-lg" aria-label="Yopish">✕</button>
         </div>
         <div className="p-5 md:flex md:flex-col md:justify-center md:p-8">
@@ -798,14 +818,17 @@ function ProductSheet({ product, emoji, onClose, onAdd, haptic, tg }: {
               <Segmented
                 value={String(sizeIndex)}
                 onChange={(v) => { haptic(); setSizeIndex(Number(v)); }}
-                options={product.sizes.map((s, i) => ({ value: String(i), label: s.label || `${i + 1}`, hint: som(s.price) }))}
+                options={product.sizes.map((s, i) => ({ value: String(i), label: s.label || `${i + 1}`, hint: som(discountedPrice(s.price, discount)) }))}
               />
             </div>
           )}
 
           <div className="mt-6 flex items-center justify-between">
             <Stepper qty={qty} onMinus={() => { haptic(); setQty((q) => Math.max(1, q - 1)); }} onPlus={() => { haptic(); setQty((q) => Math.min(50, q + 1)); }} big />
-            <span className="text-2xl font-extrabold text-gold">{som(price)}</span>
+            <span className="flex flex-col items-end leading-tight">
+              {discount > 0 && <span className="text-sm text-muted line-through">{som(origPrice)}</span>}
+              <span className="text-2xl font-extrabold text-gold">{som(price)}</span>
+            </span>
           </div>
 
           {!tg && (

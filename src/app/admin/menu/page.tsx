@@ -12,7 +12,7 @@ interface Category { _id: string; name: string; emoji: string; active: boolean; 
 interface Product {
   _id: string; categoryId: string; name: string; description: string;
   imageUrl: string | null; imagePublicId: string | null; imageId: string | null;
-  sizes: { label: string; price: number }[]; available: boolean; sort: number;
+  sizes: { label: string; price: number }[]; available: boolean; discountPercent?: number; sort: number;
 }
 
 export default function MenuPage() {
@@ -100,7 +100,12 @@ export default function MenuPage() {
                   const img = productImage(p, 200);
                   const info = (
                     <>
-                      <div className="truncate font-semibold">{p.name}</div>
+                      <div className="flex items-center gap-2">
+                        <span className="truncate font-semibold">{p.name}</span>
+                        {!!p.discountPercent && p.discountPercent > 0 && (
+                          <span className="shrink-0 rounded-full bg-red-500/15 px-1.5 py-0.5 text-[11px] font-bold text-red-300">−{p.discountPercent}%</span>
+                        )}
+                      </div>
                       <div className="truncate text-xs text-muted">
                         {p.sizes.map((s) => `${s.label ? s.label + " — " : ""}${som(s.price)}`).join(" · ")}
                       </div>
@@ -232,6 +237,7 @@ function ProductModal({ product, categories, onClose, onSaved }: {
     imagePublicId: product.imagePublicId ?? null as string | null,
     imageId: product.imageId ?? null as string | null,
     available: product.available ?? true,
+    discountPercent: product.discountPercent ? String(product.discountPercent) : "",
     sizes: product.sizes?.length ? product.sizes.map((s) => ({ label: s.label, price: String(s.price) })) : [{ label: "", price: "" }],
   });
   const [uploading, setUploading] = useState(false);
@@ -284,6 +290,7 @@ function ProductModal({ product, categories, onClose, onSaved }: {
         imageUrl: form.imageUrl,
         imagePublicId: form.imagePublicId,
         imageId: form.imageId,
+        discountPercent: Number(form.discountPercent) || 0,
         sizes: form.sizes.filter((s) => s.price !== "").map((s) => ({ label: s.label.trim(), price: Number(s.price) })),
       };
       if (product._id) await api(`/api/admin/products/${product._id}`, { method: "PATCH", json });
@@ -347,6 +354,16 @@ function ProductModal({ product, categories, onClose, onSaved }: {
             <button onClick={() => set("sizes", [...form.sizes, { label: "", price: "" }])} className="mt-2 text-sm text-brand">+ O&apos;lcham qo&apos;shish</button>
           )}
         </div>
+
+        <Label text="Chegirma (%) — ixtiyoriy, 0–90">
+          <input
+            value={form.discountPercent}
+            inputMode="numeric"
+            onChange={(e) => { const n = Math.min(90, Number(e.target.value.replace(/\D/g, "")) || 0); set("discountPercent", n ? String(n) : ""); }}
+            className={inputCls}
+            placeholder="0"
+          />
+        </Label>
 
         <Toggle checked={form.available} onChange={(v) => set("available", v)} label="Sotuvda bor" />
         <ErrorText text={error} />

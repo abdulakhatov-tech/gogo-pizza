@@ -2,11 +2,11 @@ import Link from "next/link";
 import { connectDB } from "@/lib/db";
 import { Category, getSettings, Product } from "@/lib/models";
 import { productImage } from "@/lib/img";
-import { som } from "@/lib/format";
+import { discountedPrice, som } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
-interface PopularItem { id: string; name: string; price: number; image: string | null; emoji: string }
+interface PopularItem { id: string; name: string; price: number; image: string | null; emoji: string; discountPercent: number }
 
 async function loadPopular(): Promise<PopularItem[]> {
   try {
@@ -22,6 +22,7 @@ async function loadPopular(): Promise<PopularItem[]> {
       price: Math.min(...p.sizes.map((s) => s.price)),
       image: productImage({ imageUrl: p.imageUrl, imageId: p.imageId ? String(p.imageId) : null }, 600),
       emoji: emojiByCat.get(String(p.categoryId)) ?? "🍕",
+      discountPercent: p.discountPercent ?? 0,
     }));
     // Rasmli mahsulotlar oldinga — ko'rinishi chiroyliroq bo'ladi; eng ko'pi 6 ta
     items.sort((a, b) => (a.image ? 0 : 1) - (b.image ? 0 : 1));
@@ -163,10 +164,20 @@ export default async function Home() {
                     </div>
                   )}
                   <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-80" />
+                  {p.discountPercent > 0 && (
+                    <span className="absolute right-2 top-2 rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-extrabold shadow-md shadow-red-500/40">−{p.discountPercent}%</span>
+                  )}
                 </div>
                 <div className="flex flex-1 flex-col p-2.5">
                   <h3 className="line-clamp-2 text-sm font-bold leading-tight">{p.name}</h3>
-                  <span className="mt-auto pt-2 text-[15px] font-extrabold text-gold">{som(p.price)}</span>
+                  {p.discountPercent > 0 ? (
+                    <span className="mt-auto flex flex-col pt-2 leading-tight">
+                      <span className="text-[11px] text-muted line-through">{som(p.price)}</span>
+                      <span className="text-[15px] font-extrabold text-gold">{som(discountedPrice(p.price, p.discountPercent))}</span>
+                    </span>
+                  ) : (
+                    <span className="mt-auto pt-2 text-[15px] font-extrabold text-gold">{som(p.price)}</span>
+                  )}
                 </div>
               </Link>
             ))}

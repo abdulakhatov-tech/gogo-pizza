@@ -6,7 +6,7 @@ import { connectDB } from "./db";
 import {
   Customer, getSettings, nextOrderNumber, Order, OrderDoc, OrderStatus, PAYMENT_METHODS, Product,
 } from "./models";
-import { formatTime, nextStatuses, PAYMENT_LABEL, som, STATUS_LABEL } from "./format";
+import { discountedPrice, formatTime, nextStatuses, PAYMENT_LABEL, som, STATUS_LABEL } from "./format";
 import type { TgUser } from "./telegram-auth";
 
 let _api: Api | null = null;
@@ -92,7 +92,8 @@ export async function createOrder(user: TgUser | null, input: OrderInput, meta: 
     if (!p || !p.available) throw new OrderError(`"${p?.name ?? "Mahsulot"}" hozir mavjud emas`);
     const size = p.sizes[i.sizeIndex];
     if (!size) throw new OrderError(`"${p.name}" uchun o'lcham topilmadi`);
-    return { productId: p._id, name: p.name, size: size.label ?? "", price: size.price, qty: i.qty };
+    // Narx bazadan olinadi va chegirma shu yerda qo'llanadi — klient narxiga ishonilmaydi
+    return { productId: p._id, name: p.name, size: size.label ?? "", price: discountedPrice(size.price, p.discountPercent), qty: i.qty };
   });
 
   const itemsTotal = items.reduce((s, i) => s + i.price * i.qty, 0);
