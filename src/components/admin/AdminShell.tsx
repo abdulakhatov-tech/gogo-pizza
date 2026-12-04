@@ -52,6 +52,7 @@ export default function AdminShell({ role, children }: { role: Role | null; chil
             ))}
           </nav>
           <div className="mt-auto space-y-1">
+            <Link href="/admin/help" className={`block rounded-xl px-3 py-2.5 text-sm ${path === "/admin/help" ? "bg-brand/15 text-brand" : "text-muted hover:bg-card-2"}`}>📖 Qo&apos;llanma</Link>
             <Link href="/" className="block rounded-xl px-3 py-2.5 text-sm text-muted hover:bg-card-2">🌐 Saytga o&apos;tish</Link>
             <button onClick={logout} className="w-full rounded-xl px-3 py-2.5 text-left text-sm text-muted hover:bg-card-2">↪ Chiqish</button>
           </div>
@@ -64,7 +65,10 @@ export default function AdminShell({ role, children }: { role: Role | null; chil
             <img src="/logo.png" alt="" className="h-8 w-8 rounded-full" />
             <span className="text-sm font-extrabold">GoGo Pizza <span className="font-normal text-muted">{role ? ROLE_LABELS[role] : "Admin"}</span></span>
           </div>
-          <button onClick={logout} className="rounded-lg bg-card-2 px-3 py-1.5 text-xs font-semibold text-muted">↪ Chiqish</button>
+          <div className="flex items-center gap-2">
+            <Link href="/admin/help" aria-label="Qo'llanma" className={`rounded-lg px-2.5 py-1.5 text-base ${path === "/admin/help" ? "bg-brand/15" : "bg-card-2"}`}>📖</Link>
+            <button onClick={logout} className="rounded-lg bg-card-2 px-3 py-1.5 text-xs font-semibold text-muted">↪ Chiqish</button>
+          </div>
         </header>
 
         <main className="mx-auto max-w-5xl p-4 md:p-8 md:pb-20">{children}</main>
