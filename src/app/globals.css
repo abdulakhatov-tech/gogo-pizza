@@ -60,3 +60,10 @@ body {
   50% { transform: translateY(-10px) rotate(4deg); }
 }
 .animate-float { animation: float-slow 6s ease-in-out infinite; }
+
+/* "Savatga qo'shildi" toast — pastdan ko'tarilib chiqadi */
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-toast { animation: toast-in 0.2s ease-out; }

@@ -1,8 +1,38 @@
 import Link from "next/link";
 import { connectDB } from "@/lib/db";
-import { getSettings } from "@/lib/models";
+import { Category, getSettings, Product } from "@/lib/models";
+import { productImage } from "@/lib/img";
+import { som } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
+
+interface PopularItem { id: string; name: string; price: number; image: string | null; emoji: string }
+
+async function loadPopular(): Promise<PopularItem[]> {
+  try {
+    await connectDB();
+    const [cats, products] = await Promise.all([
+      Category.find({ active: true }).lean(),
+      Product.find({ available: true }).sort({ sort: 1, createdAt: 1 }).lean(),
+    ]);
+    const emojiByCat = new Map(cats.map((c) => [String(c._id), c.emoji]));
+    const items = products.map((p) => ({
+      id: String(p._id),
+      name: p.name,
+      price: Math.min(...p.sizes.map((s) => s.price)),
+      image: productImage({ imageUrl: p.imageUrl, imageId: p.imageId ? String(p.imageId) : null }, 600),
+      emoji: emojiByCat.get(String(p.categoryId)) ?? "🍕",
+    }));
+    // Rasmli mahsulotlar oldinga — ko'rinishi chiroyliroq bo'ladi; eng ko'pi 6 ta
+    items.sort((a, b) => (a.image ? 0 : 1) - (b.image ? 0 : 1));
+    return items.slice(0, 6);
+  } catch {
+    return [];
+  }
+}
+
+// Ijtimoiy tarmoq havolalari — haqiqiy manzillarni shu yerga qo'ying ("" = yashiriladi)
+const INSTAGRAM_URL = "";
 
 const DEFAULTS = {
   shopName: "GoGo Pizza Zafarobod",
@@ -36,8 +66,14 @@ const FEATURES = [
   { icon: "⚡", title: "Bir necha bosishda", text: "Menyudan tanlang, raqamingizni qoldiring — tamom." },
 ];
 
+const STEPS = [
+  { n: 1, icon: "🍕", title: "Tanlang", text: "Menyudan yoqtirgan taomlaringizni savatga qo'shing." },
+  { n: 2, icon: "📝", title: "Ma'lumot qoldiring", text: "Ism, telefon va manzilingizni kiriting." },
+  { n: 3, icon: "🚗", title: "Qabul qiling", text: "Biz tayyorlab, eshigingizgacha yetkazamiz." },
+];
+
 export default async function Home() {
-  const shop = await loadShop();
+  const [shop, popular] = await Promise.all([loadShop(), loadPopular()]);
   const botUsername = process.env.BOT_USERNAME?.replace(/^@/, "") || null;
   const telHref = `tel:${shop.phone.replace(/[^\d+]/g, "")}`;
 
@@ -95,6 +131,56 @@ export default async function Home() {
         </div>
       </section>
 
+      {/* Mashhur taomlar — menyudan avtomatik */}
+      {popular.length > 0 && (
+        <section className="mx-auto max-w-6xl px-6 pb-2 pt-2">
+          <div className="mb-4 flex items-end justify-between gap-3">
+            <h2 className="text-2xl font-extrabold md:text-3xl">🔥 Mashhur taomlar</h2>
+            <Link href="/app" className="shrink-0 text-sm font-semibold text-brand hover:text-brand-dark">Barchasi →</Link>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-6">
+            {popular.map((p) => (
+              <Link
+                key={p.id}
+                href="/app"
+                className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-sm transition duration-200 hover:-translate-y-1 hover:border-brand/40 hover:shadow-xl hover:shadow-black/40"
+              >
+                <div className="relative overflow-hidden">
+                  {p.image ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={p.image} alt={p.name} className="aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-[1.06]" />
+                  ) : (
+                    <div className="placeholder-food flex aspect-square w-full items-center justify-center">
+                      <span className="select-none text-5xl drop-shadow-[0_8px_16px_rgba(0,0,0,0.55)]">{p.emoji}</span>
+                    </div>
+                  )}
+                  <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-80" />
+                </div>
+                <div className="flex flex-1 flex-col p-2.5">
+                  <h3 className="line-clamp-2 text-sm font-bold leading-tight">{p.name}</h3>
+                  <span className="mt-auto pt-2 text-[15px] font-extrabold text-gold">{som(p.price)}</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Qanday buyurtma beraman — 3 qadam */}
+      <section className="mx-auto max-w-5xl px-6 pb-4 pt-8">
+        <h2 className="mb-4 text-center text-xl font-extrabold md:text-2xl">Qanday buyurtma beraman?</h2>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {STEPS.map((s) => (
+            <div key={s.n} className="relative rounded-2xl border border-line bg-card p-5 text-center">
+              <span className="absolute -top-3 left-1/2 flex h-7 w-7 -translate-x-1/2 items-center justify-center rounded-full bg-brand text-sm font-extrabold shadow-md shadow-brand/30">{s.n}</span>
+              <div className="mt-2 text-3xl">{s.icon}</div>
+              <h3 className="mt-2 text-base font-bold">{s.title}</h3>
+              <p className="mt-1 text-sm text-muted">{s.text}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
       {/* Features */}
       <section className="mx-auto max-w-5xl px-6 pb-4">
         <div className="grid gap-4 sm:grid-cols-3">
@@ -137,6 +223,18 @@ export default async function Home() {
 
       {/* Footer */}
       <footer className="mt-auto border-t border-line px-6 py-8 text-center text-xs text-muted">
+        <div className="mb-4 flex items-center justify-center gap-3">
+          {botUsername && (
+            <a href={`https://t.me/${botUsername}`} target="_blank" rel="noopener noreferrer"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-card text-lg transition hover:border-brand/40 hover:-translate-y-0.5" aria-label="Telegram" title="Telegram">✈️</a>
+          )}
+          {INSTAGRAM_URL && (
+            <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-card text-lg transition hover:border-brand/40 hover:-translate-y-0.5" aria-label="Instagram" title="Instagram">📷</a>
+          )}
+          <a href={telHref}
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-card text-lg transition hover:border-brand/40 hover:-translate-y-0.5" aria-label="Telefon" title="Telefon">📞</a>
+        </div>
         <p>© {new Date().getFullYear()} {shop.shopName}</p>
         <Link href="/admin" className="mt-2 inline-block text-muted/70 transition hover:text-muted">
           Xodimlar kirishi →
