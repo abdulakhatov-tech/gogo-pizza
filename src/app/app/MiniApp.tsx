@@ -60,7 +60,10 @@ export default function MiniApp() {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [view, setView] = useState<View>("menu");
   const [sheet, setSheet] = useState<{ product: Product; emoji: string } | null>(null);
-  const [activeCat, setActiveCat] = useState("");
+  const [activeCat, setActiveCat] = useState(""); // "" = Hammasi
+  const [onlyDiscount, setOnlyDiscount] = useState(false);
+  const [priceBucket, setPriceBucket] = useState(0); // 0 = hamma narx
+  const [showPrice, setShowPrice] = useState(false);
   const [search, setSearch] = useState("");
   const [bump, setBump] = useState(0);
   const [toast, setToast] = useState("");
@@ -98,7 +101,6 @@ export default function MiniApp() {
       .then((d) => {
         setShop(d.shop);
         setCategories(d.categories);
-        setActiveCat(d.categories[0]?.id ?? "");
       })
       .catch(() => setLoadError("Menyuni yuklab bo'lmadi. Internetni tekshirib, qayta oching."));
 
@@ -150,22 +152,59 @@ export default function MiniApp() {
   const total = itemsTotal + deliveryFee;
   const belowMin = !!shop?.minOrder && itemsTotal < shop.minOrder;
 
-  // Menyu qidiruvi
-  const q = search.trim().toLowerCase();
-  const shownCategories = useMemo(
+  // ---------- Filtrlar (kategoriya + chegirma + narx + qidiruv) ----------
+  // Barcha mahsulotlar (kategoriya belgisi bilan) va eng arzon narxi
+  const allProducts = useMemo(
     () =>
-      q
-        ? categories
-            .map((c) => ({
-              ...c,
-              products: c.products.filter(
-                (p) => p.name.toLowerCase().includes(q) || p.description.toLowerCase().includes(q),
-              ),
-            }))
-            .filter((c) => c.products.length > 0)
-        : categories,
-    [categories, q],
+      categories.flatMap((c) =>
+        c.products.map((p) => ({ ...p, catId: c.id, emoji: c.emoji, minPrice: Math.min(...p.sizes.map((s) => s.price)) })),
+      ),
+    [categories],
   );
+  const discountCount = useMemo(() => allProducts.filter((p) => (p.discountPercent ?? 0) > 0).length, [allProducts]);
+
+  // Narx oralig'i chegaralari (ma'lumotdan, 5000 gacha yaxlitlab)
+  const { maxP, t1, t2 } = useMemo(() => {
+    if (!allProducts.length) return { maxP: 0, t1: 0, t2: 0 };
+    const ps = allProducts.map((p) => p.minPrice);
+    const lo = Math.min(...ps), hi = Math.max(...ps);
+    const r5 = (n: number) => Math.round(n / 5000) * 5000;
+    return { maxP: hi, t1: r5(lo + (hi - lo) / 3), t2: r5(lo + (2 * (hi - lo)) / 3) };
+  }, [allProducts]);
+  const km = (n: number) => `${Math.round(n / 1000)}k`;
+  const priceBuckets = [
+    { label: "Hamma narx", short: "Narx" },
+    { label: `${km(t1)} gacha`, short: `≤${km(t1)}` },
+    { label: `${km(t1)}–${km(t2)}`, short: `${km(t1)}–${km(t2)}` },
+    { label: `${km(t2)} dan`, short: `${km(t2)}+` },
+  ];
+  const passPrice = (mp: number) =>
+    priceBucket === 0 ||
+    (priceBucket === 1 && mp <= t1) ||
+    (priceBucket === 2 && mp > t1 && mp <= t2) ||
+    (priceBucket === 3 && mp > t2);
+
+  const q = search.trim().toLowerCase();
+  const filtered = useMemo(
+    () =>
+      allProducts.filter((p) => {
+        if (activeCat && p.catId !== activeCat) return false;
+        if (onlyDiscount && !((p.discountPercent ?? 0) > 0)) return false;
+        if (!passPrice(p.minPrice)) return false;
+        if (q && !(p.name.toLowerCase().includes(q) || p.description.toLowerCase().includes(q))) return false;
+        return true;
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allProducts, activeCat, onlyDiscount, priceBucket, t1, t2, q],
+  );
+  const anyFilter = !!activeCat || onlyDiscount || priceBucket > 0 || q !== "";
+  const clearFilters = () => { setActiveCat(""); setOnlyDiscount(false); setPriceBucket(0); setSearch(""); setShowPrice(false); };
+
+  // "Mashhur taomlar": chegirmadagilar va rasmli taomlar oldinda
+  const popular = useMemo(() => {
+    const score = (p: (typeof allProducts)[number]) => ((p.discountPercent ?? 0) > 0 ? 2 : 0) + (p.image ? 1 : 0);
+    return [...allProducts].sort((a, b) => score(b) - score(a)).slice(0, 10);
+  }, [allProducts]);
 
   const haptic = useCallback((s: "light" | "medium" = "light") => tg?.HapticFeedback?.impactOccurred(s), [tg]);
 
@@ -319,26 +358,8 @@ export default function MiniApp() {
     window.scrollTo({ top: 0 });
   }, [view, loadMyOrders]);
 
-  // ---------- Kategoriya tablari ----------
-  const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
-  const scrollToCat = (id: string) => {
-    setActiveCat(id);
-    const el = sectionRefs.current[id];
-    if (el) window.scrollTo({ top: el.offsetTop - 64, behavior: "smooth" });
-  };
-  useEffect(() => {
-    if (view !== "menu") return;
-    const onScroll = () => {
-      let current = categories[0]?.id ?? "";
-      for (const c of categories) {
-        const el = sectionRefs.current[c.id];
-        if (el && el.getBoundingClientRect().top < 90) current = c.id;
-      }
-      setActiveCat(current);
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [categories, view]);
+  // Kategoriya filtri o'zgarganda tepaga qaytamiz (natijalar yangilanadi)
+  const chooseCat = (id: string) => { haptic(); setActiveCat((prev) => (prev === id ? "" : id)); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
   // ---------- Render ----------
   if (loadError) return <Centered emoji="😕" text={loadError} />;
@@ -359,7 +380,40 @@ export default function MiniApp() {
       {view === "menu" && (
         <>
           <Header shop={shop} onOrders={() => setView("orders")} hasOrders={!!myOrders?.length || hasWebOrders} showHome={!tg} />
-          <div className="sticky top-0 z-20 border-b border-line bg-ink/95 backdrop-blur">
+
+          {/* Hero banner — ko'zga tashlanadigan, mijozni darhol tortadigan */}
+          <section className="px-4 pt-4 md:px-6">
+            <div className="relative overflow-hidden rounded-3xl border border-brand/30 bg-gradient-to-br from-brand/25 via-card to-ink p-5 shadow-xl shadow-brand/10 md:p-7">
+              <div className="pointer-events-none absolute -right-6 -top-6 text-[8rem] opacity-20 blur-[1px] md:text-[11rem]">🍕</div>
+              <div className="pointer-events-none absolute right-10 bottom-2 animate-float text-5xl opacity-30 md:text-6xl">🔥</div>
+              <div className="relative max-w-lg">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/20 px-3 py-1 text-xs font-bold text-brand ring-1 ring-brand/40">
+                  ⚡ Issiq va tez yetkazib beramiz
+                </span>
+                <h1 className="mt-3 text-2xl font-black leading-tight text-white md:text-4xl">
+                  Mazza qiladigan taomlar<br />bir bosishda.
+                </h1>
+                <p className="mt-2 text-sm text-white/70 md:text-base">{shop.slogan || "Eng sara masalliqlar, issiqqina yetib keladi."}</p>
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  {discountCount > 0 && (
+                    <button
+                      onClick={() => { haptic(); setOnlyDiscount(true); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+                      className="inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand/40 transition hover:-translate-y-0.5 hover:bg-brand-dark"
+                    >
+                      🔥 Chegirmalar · {discountCount} ta
+                    </button>
+                  )}
+                  <div className="flex items-center gap-3 text-xs font-semibold text-white/70">
+                    <span className="inline-flex items-center gap-1">🚀 {shop.deliveryFee > 0 ? som(shop.deliveryFee) : "Bepul"} yetkazish</span>
+                    <span className="inline-flex items-center gap-1">🕒 {shop.workHours}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Sticky filtr paneli */}
+          <div className="sticky top-0 z-20 mt-4 border-y border-line bg-ink/95 backdrop-blur">
             <div className="px-4 pt-3 md:px-6">
               <div className="relative">
                 <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-base text-muted">🔍</span>
@@ -381,23 +435,50 @@ export default function MiniApp() {
                 )}
               </div>
             </div>
-            {q ? (
-              <div className="h-3" />
-            ) : (
-              <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-3 md:px-6">
-                {categories.map((c) => (
+
+            {/* Filtr chiplari: chegirma, narx, kategoriyalar */}
+            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-4 py-3 md:px-6">
+              <FilterChip active={onlyDiscount} onClick={() => { haptic(); setOnlyDiscount((v) => !v); }}>
+                🔥 Chegirma{discountCount > 0 ? ` ${discountCount}` : ""}
+              </FilterChip>
+              {maxP > 0 && (
+                <FilterChip active={priceBucket > 0 || showPrice} onClick={() => { haptic(); setShowPrice((v) => !v); }}>
+                  💰 {priceBucket > 0 ? priceBuckets[priceBucket].short : "Narx"} <span className="text-[10px] opacity-70">▾</span>
+                </FilterChip>
+              )}
+              <span className="mx-0.5 h-5 w-px shrink-0 bg-line" />
+              <FilterChip active={!activeCat} onClick={() => chooseCat("")}>Hammasi</FilterChip>
+              {categories.map((c) => (
+                <FilterChip key={c.id} active={activeCat === c.id} onClick={() => chooseCat(c.id)}>
+                  {c.emoji} {c.name}
+                </FilterChip>
+              ))}
+            </div>
+
+            {/* Narx oralig'i tanlovi (ochilganda) */}
+            {showPrice && maxP > 0 && (
+              <div className="animate-fade flex flex-wrap gap-2 border-t border-line/60 px-4 pb-3 pt-3 md:px-6">
+                {priceBuckets.map((b, i) => (
                   <button
-                    key={c.id}
-                    onClick={() => scrollToCat(c.id)}
-                    className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition ${
-                      activeCat === c.id
-                        ? "border-brand bg-brand text-white shadow-md shadow-brand/30"
-                        : "border-line bg-card text-white/70 hover:border-brand/40 hover:text-white"
+                    key={i}
+                    onClick={() => { haptic(); setPriceBucket(i); }}
+                    className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                      priceBucket === i ? "border-gold bg-gold/15 text-gold" : "border-line bg-card text-white/70 hover:border-gold/40"
                     }`}
                   >
-                    {c.emoji} {c.name}
+                    {b.label}
                   </button>
                 ))}
+              </div>
+            )}
+
+            {/* Faol filtrlar soni + tozalash */}
+            {anyFilter && (
+              <div className="flex items-center justify-between border-t border-line/60 px-4 py-2 text-xs md:px-6">
+                <span className="font-semibold text-muted">{filtered.length} ta taom topildi</span>
+                <button onClick={() => { haptic(); clearFilters(); }} className="inline-flex items-center gap-1 font-bold text-brand transition hover:text-brand-dark">
+                  ✕ Tozalash
+                </button>
               </div>
             )}
           </div>
@@ -409,27 +490,70 @@ export default function MiniApp() {
           )}
 
           {categories.length === 0 && <Centered emoji="🍕" text="Menyu tez orada qo'shiladi" />}
-          {q && shownCategories.length === 0 && (
-            <Centered emoji="🔍" text={`"${search.trim()}" bo'yicha hech narsa topilmadi`} action={{ label: "Qidiruvni tozalash", onClick: () => setSearch("") }} />
+
+          {anyFilter ? (
+            /* Filtrlangan natijalar — tekis grid */
+            filtered.length === 0 ? (
+              <Centered emoji="🔍" text="Bu filtrlar bo'yicha taom topilmadi" action={{ label: "Filtrlarni tozalash", onClick: clearFilters }} />
+            ) : (
+              <section className="animate-fade px-4 pt-5 md:px-6">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+                  {filtered.map((p) => (
+                    <ProductCard
+                      key={p.id}
+                      product={p}
+                      emoji={p.emoji}
+                      inCart={qtyInCart(p.id)}
+                      onOpen={() => { haptic(); setSheet({ product: p, emoji: p.emoji }); }}
+                      onQuickAdd={() => (p.sizes.length === 1 ? addToCart(p.id, 0, 1) : setSheet({ product: p, emoji: p.emoji }))}
+                    />
+                  ))}
+                </div>
+              </section>
+            )
+          ) : (
+            <>
+              {/* Mashhur taomlar — gorizontal karusel */}
+              {popular.length > 0 && (
+                <section className="pt-5">
+                  <h2 className="mb-3 px-4 text-xl font-extrabold md:px-6 md:text-2xl">🔥 Mashhur taomlar</h2>
+                  <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 md:px-6 md:gap-4">
+                    {popular.map((p) => (
+                      <div key={p.id} className="w-40 shrink-0 snap-start sm:w-44 md:w-48">
+                        <ProductCard
+                          product={p}
+                          emoji={p.emoji}
+                          inCart={qtyInCart(p.id)}
+                          onOpen={() => { haptic(); setSheet({ product: p, emoji: p.emoji }); }}
+                          onQuickAdd={() => (p.sizes.length === 1 ? addToCart(p.id, 0, 1) : setSheet({ product: p, emoji: p.emoji }))}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {/* Kategoriya bo'limlari */}
+              {categories.map((c) => (
+                <section key={c.id} className="px-4 pt-6 md:px-6">
+                  <h2 className="mb-3 text-xl font-extrabold md:text-2xl">{c.emoji} {c.name}</h2>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+                    {c.products.map((p) => (
+                      <ProductCard
+                        key={p.id}
+                        product={p}
+                        emoji={c.emoji}
+                        inCart={qtyInCart(p.id)}
+                        onOpen={() => { haptic(); setSheet({ product: p, emoji: c.emoji }); }}
+                        onQuickAdd={() => (p.sizes.length === 1 ? addToCart(p.id, 0, 1) : setSheet({ product: p, emoji: c.emoji }))}
+                      />
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </>
           )}
 
-          {shownCategories.map((c) => (
-            <section key={c.id} ref={(el) => { sectionRefs.current[c.id] = el; }} className="px-4 pt-6 md:px-6">
-              <h2 className="mb-3 text-xl font-extrabold md:text-2xl">{c.emoji} {c.name}</h2>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4 xl:grid-cols-5">
-                {c.products.map((p) => (
-                  <ProductCard
-                    key={p.id}
-                    product={p}
-                    emoji={c.emoji}
-                    inCart={qtyInCart(p.id)}
-                    onOpen={() => { haptic(); setSheet({ product: p, emoji: c.emoji }); }}
-                    onQuickAdd={() => (p.sizes.length === 1 ? addToCart(p.id, 0, 1) : setSheet({ product: p, emoji: c.emoji }))}
-                  />
-                ))}
-              </div>
-            </section>
-          ))}
           <SiteFooter shopName={shop.name} phone={shop.phone} botUsername={shop.botUsername} instagram={shop.instagram} className="mt-12" />
         </>
       )}
@@ -705,6 +829,22 @@ function Thumb({ src, emoji, className, emojiSize = "text-5xl sm:text-6xl" }: {
   );
 }
 
+function FilterChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold transition ${
+        active
+          ? "border-brand bg-brand text-white shadow-md shadow-brand/30"
+          : "border-line bg-card text-white/70 hover:border-brand/40 hover:text-white"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
 function ProductCard({ product, emoji, inCart, onOpen, onQuickAdd }: {
   product: Product; emoji: string; inCart: number; onOpen: () => void; onQuickAdd: () => void;
 }) {
@@ -736,7 +876,7 @@ function ProductCard({ product, emoji, inCart, onOpen, onQuickAdd }: {
           <span className="absolute left-2 top-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-2 text-xs font-bold shadow-md shadow-brand/40">{inCart}</span>
         )}
         {discount > 0 && (
-          <span className="absolute right-2 top-2 rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-extrabold shadow-md shadow-red-500/40">−{discount}%</span>
+          <span className="absolute right-2 top-2 rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-extrabold shadow-md shadow-red-500/40">🔥 −{discount}%</span>
         )}
       </div>
       <div className="flex flex-1 flex-col p-2.5 sm:p-3">
