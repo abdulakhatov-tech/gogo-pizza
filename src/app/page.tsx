@@ -56,9 +56,10 @@ async function loadShop() {
       workHours: s.workHours ?? DEFAULTS.workHours,
       isOpen: s.isOpen ?? DEFAULTS.isOpen,
       instagram: s.instagram ?? DEFAULTS.instagram,
+      botUsername: s.botUsername ?? "",
     };
   } catch {
-    return DEFAULTS;
+    return { ...DEFAULTS, botUsername: "" };
   }
 }
 
@@ -76,7 +77,7 @@ const STEPS = [
 
 export default async function Home() {
   const [shop, popular] = await Promise.all([loadShop(), loadPopular()]);
-  const botUsername = process.env.BOT_USERNAME?.replace(/^@/, "") || null;
+  const botUsername = (shop.botUsername || process.env.BOT_USERNAME || "").replace(/^@/, "") || null;
   const telHref = `tel:${shop.phone.replace(/[^\d+]/g, "")}`;
 
   return (
