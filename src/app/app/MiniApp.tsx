@@ -690,16 +690,17 @@ function ProductCard({ product, emoji, inCart, onOpen, onQuickAdd }: {
         <h3 className="line-clamp-2 text-sm font-bold leading-tight">{product.name}</h3>
         {product.description && <p className="mt-1 line-clamp-2 text-xs text-muted">{product.description}</p>}
         <div className="mt-auto flex items-center justify-between gap-1 pt-3">
-          <span className="min-w-0 whitespace-nowrap">
-            {product.sizes.length > 1 && <span className="mr-0.5 text-[11px] font-normal text-muted max-[400px]:hidden">dan</span>}
-            <span className="text-[15px] font-extrabold text-gold">{som(minPrice)}</span>
-          </span>
+          <span className="min-w-0 whitespace-nowrap text-[15px] font-extrabold text-gold">{som(minPrice)}</span>
           <button
             onClick={(e) => { e.stopPropagation(); onQuickAdd(); }}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-xl font-bold leading-none shadow-md shadow-brand/30 transition hover:bg-brand-dark active:scale-90"
-            aria-label="Qo'shish"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand shadow-md shadow-brand/30 transition hover:bg-brand-dark active:scale-90"
+            aria-label="Savatga qo'shish"
           >
-            +
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px]" aria-hidden="true">
+              <circle cx="9" cy="20" r="1.4" />
+              <circle cx="18" cy="20" r="1.4" />
+              <path d="M2.5 3h2l2.3 11.4a1.6 1.6 0 0 0 1.6 1.3h8.1a1.6 1.6 0 0 0 1.6-1.3L21 7H6" />
+            </svg>
           </button>
         </div>
       </div>
