@@ -60,7 +60,7 @@ export default function SiteFooter({
         </a>
       )}
       <p>© {new Date().getFullYear()} {shopName}</p>
-      <Link href="/admin" className="mt-2 inline-block text-muted/70 transition hover:text-muted">
+      <Link href="/admin" className="mt-2 inline-block text-muted transition hover:text-white">
         Xodimlar kirishi →
       </Link>
     </footer>

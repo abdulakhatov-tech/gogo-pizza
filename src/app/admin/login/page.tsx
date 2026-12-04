@@ -31,7 +31,7 @@ export default function LoginPage() {
       <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-3xl border border-line bg-card p-6">
         <div className="flex flex-col items-center gap-2 pb-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="" className="h-20 w-20 rounded-full" />
+          <img src="/logo-sm.png" width="256" height="256" alt="" className="h-20 w-20 rounded-full" />
           <h1 className="text-xl font-extrabold">Admin panel</h1>
         </div>
         <label className="block">
