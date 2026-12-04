@@ -38,3 +38,7 @@ export const settingsInput = z.object({
   instagram: z.string().trim().max(200),
   adminChatId: z.number().int().nullable(),
 });
+
+export const broadcastInput = z.object({
+  message: z.string().trim().min(1, "Xabar matnini kiriting").max(3000, "Xabar juda uzun (3000 belgigacha)"),
+});

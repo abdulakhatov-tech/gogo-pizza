@@ -1,7 +1,7 @@
 import { Bot, InlineKeyboard, InputFile } from "grammy";
 import path from "node:path";
 import { connectDB } from "./db";
-import { getSettings, ORDER_STATUSES, OrderStatus } from "./models";
+import { Customer, getSettings, ORDER_STATUSES, OrderStatus } from "./models";
 import { adminChatId, linkWebOrder, OrderError, updateOrderStatus } from "./orders";
 import { som, STATUS_LABEL } from "./format";
 import { getStats, statsText } from "./stats";
@@ -31,8 +31,13 @@ export function getBot() {
     await next();
   });
 
+  // Chegirma xabarlariga qayta obuna bo'lish tugmasi
+  const resubscribeKb = () => new InlineKeyboard().text("🔔 Chegirma xabarlarini qaytarish", "promo:on");
+
   bot.command("start", async (ctx) => {
     if (ctx.chat.type !== "private") return;
+    // Botga qaytgan bo'lsa, "bloklangan" belgisini olib tashlaymiz (yana xabar yuborsa bo'ladi)
+    if (ctx.from) await Customer.updateOne({ tgId: ctx.from.id }, { $set: { botBlocked: false } });
 
     // Saytdan berilgan buyurtmani shu hisobga bog'lash: /start o_<id>_<token>
     const payload = typeof ctx.match === "string" ? ctx.match.match(/^o_([a-f0-9]{24})_([a-f0-9]{16})$/) : null;
@@ -67,6 +72,43 @@ export function getBot() {
   });
 
   bot.command("id", (ctx) => ctx.reply(`Chat ID: ${ctx.chat.id}`));
+
+  // ----- Chegirma/promo xabarlaridan voz kechish va qaytarish -----
+  bot.command("stop", async (ctx) => {
+    if (ctx.chat.type !== "private" || !ctx.from) return;
+    await Customer.updateOne({ tgId: ctx.from.id }, { $set: { promoOptOut: true } }, { upsert: true });
+    await ctx.reply(
+      "🔕 Bo'ldi — bundan buyon chegirma va aksiya xabarlarini yubormaymiz.\n\n" +
+        "Buyurtma holati haqidagi xabarlar avvalgidek keladi. Fikringiz o'zgarsa, quyidagi tugmani bosing 👇",
+      { reply_markup: resubscribeKb() },
+    );
+  });
+
+  bot.command("promolar", async (ctx) => {
+    if (ctx.chat.type !== "private" || !ctx.from) return;
+    await Customer.updateOne({ tgId: ctx.from.id }, { $set: { promoOptOut: false } }, { upsert: true });
+    await ctx.reply("🔔 Chegirma va aksiya xabarlari yoqildi. Yangi chegirmalardan birinchi bo'lib xabardor bo'lasiz!");
+  });
+
+  bot.callbackQuery("promo:off", async (ctx) => {
+    if (ctx.from) await Customer.updateOne({ tgId: ctx.from.id }, { $set: { promoOptOut: true } }, { upsert: true });
+    await ctx.answerCallbackQuery({ text: "🔕 Bundan buyon bunday xabarlar kelmaydi", show_alert: true });
+    try {
+      await ctx.editMessageReplyMarkup({ reply_markup: resubscribeKb() });
+    } catch {
+      /* xabar eski bo'lsa tahrirlab bo'lmaydi — muhim emas */
+    }
+  });
+
+  bot.callbackQuery("promo:on", async (ctx) => {
+    if (ctx.from) await Customer.updateOne({ tgId: ctx.from.id }, { $set: { promoOptOut: false } }, { upsert: true });
+    await ctx.answerCallbackQuery({ text: "🔔 Chegirma xabarlari qaytarildi", show_alert: true });
+    try {
+      await ctx.editMessageReplyMarkup();
+    } catch {
+      /* muhim emas */
+    }
+  });
 
   bot.command("hisobot", async (ctx) => {
     if (!(await isAdminChat(ctx.chat.id))) return;

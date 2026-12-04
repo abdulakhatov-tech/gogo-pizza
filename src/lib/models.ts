@@ -52,6 +52,10 @@ const customerSchema = new Schema(
     phone: String,
     lastAddress: String,
     ordersCount: { type: Number, default: 0 },
+    // Promo/chegirma xabarlaridan voz kechgan (mijozning o'zi tanlagan)
+    promoOptOut: { type: Boolean, default: false },
+    // Botni bloklagan yoki hisobi o'chirilgan — kelgusi e'lonlarda o'tkazib yuboriladi
+    botBlocked: { type: Boolean, default: false },
   },
   { timestamps: true },
 );
@@ -103,6 +107,24 @@ const orderSchema = new Schema(
 );
 orderSchema.index({ createdAt: -1 });
 
+// ---------- Chegirma e'loni (broadcast) ----------
+// Mijozlarga botdan ommaviy xabar. Vercel Hobby funksiya vaqti cheklangani uchun
+// xabarlar kichik partiyalarda (batch) yuboriladi; `cursor` qayergacha yetganini saqlaydi.
+const broadcastSchema = new Schema(
+  {
+    message: { type: String, required: true },
+    total: { type: Number, default: 0 }, // yaratilgan paytdagi qabul qiluvchilar soni
+    sent: { type: Number, default: 0 },
+    failed: { type: Number, default: 0 },
+    blocked: { type: Number, default: 0 }, // botni bloklagan/o'chirgan
+    cursor: { type: Schema.Types.ObjectId, default: null }, // oxirgi qayta ishlangan mijoz _id
+    status: { type: String, enum: ["sending", "done", "cancelled"], default: "sending", index: true },
+    by: String,
+  },
+  { timestamps: true },
+);
+broadcastSchema.index({ createdAt: -1 });
+
 // ---------- Sozlamalar (bitta hujjat) ----------
 const settingsSchema = new Schema({
   key: { type: String, default: "main", unique: true },
@@ -132,9 +154,11 @@ export const Customer = model("Customer", customerSchema);
 export const Order = model("Order", orderSchema);
 export const Settings = model("Settings", settingsSchema);
 export const Counter = model("Counter", counterSchema);
+export const Broadcast = model("Broadcast", broadcastSchema);
 
 export type OrderDoc = InferSchemaType<typeof orderSchema> & { _id: Types.ObjectId; createdAt: Date };
 export type SettingsDoc = InferSchemaType<typeof settingsSchema>;
+export type BroadcastDoc = InferSchemaType<typeof broadcastSchema> & { _id: Types.ObjectId; createdAt: Date };
 
 export async function getSettings(): Promise<SettingsDoc> {
   const s = await Settings.findOneAndUpdate(
