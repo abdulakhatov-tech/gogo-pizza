@@ -29,7 +29,7 @@ export default function SiteFooter({
   const igUrl = instagramUrl(instagram);
 
   return (
-    <footer className={`mt-auto border-t border-line px-6 py-8 text-center text-xs text-muted ${className}`}>
+    <footer className={`border-t border-line px-6 py-8 text-center text-xs text-muted ${className}`}>
       <div className="mb-4 flex items-center justify-center gap-3">
         {botUsername && (
           <a href={`https://t.me/${botUsername}`} target="_blank" rel="noopener noreferrer" className={iconCls} aria-label="Telegram" title="Telegram">
