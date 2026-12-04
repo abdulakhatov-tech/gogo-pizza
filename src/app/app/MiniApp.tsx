@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import SiteFooter from "@/components/SiteFooter";
 import { getTg, TgWebApp } from "@/lib/telegram-webapp";
 import { discountedPrice, som, STATUS_LABEL } from "@/lib/format";
 
@@ -11,7 +12,7 @@ interface Product { id: string; name: string; description: string; image: string
 interface CategoryT { id: string; name: string; emoji: string; products: Product[] }
 interface Shop {
   name: string; slogan: string; phone: string; address: string; workHours: string;
-  deliveryFee: number; minOrder: number; isOpen: boolean; botUsername: string | null;
+  deliveryFee: number; minOrder: number; isOpen: boolean; botUsername: string | null; instagram: string | null;
 }
 interface CartLine { productId: string; sizeIndex: number; qty: number }
 interface MyOrder {
@@ -429,9 +430,7 @@ export default function MiniApp() {
               </div>
             </section>
           ))}
-          <footer className="px-4 pb-8 pt-14 text-center text-xs text-muted md:pt-20">
-            📍 {shop.address} · 📞 {shop.phone}
-          </footer>
+          <SiteFooter shopName={shop.name} phone={shop.phone} botUsername={shop.botUsername} instagram={shop.instagram} className="pt-10" />
         </>
       )}
 
