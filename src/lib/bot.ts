@@ -2,7 +2,7 @@ import { Bot, InlineKeyboard, InputFile } from "grammy";
 import path from "node:path";
 import { connectDB } from "./db";
 import { Customer, getSettings, ORDER_STATUSES, OrderStatus } from "./models";
-import { adminChatId, linkWebOrder, OrderError, updateOrderStatus } from "./orders";
+import { adminChatId, adminOrderKeyboard, adminOrderText, linkWebOrder, OrderError, updateOrderStatus } from "./orders";
 import { som, STATUS_LABEL } from "./format";
 import { getStats, statsText } from "./stats";
 
@@ -122,8 +122,23 @@ export function getBot() {
     const status = ctx.match[2] as OrderStatus;
     if (!ORDER_STATUSES.includes(status)) return ctx.answerCallbackQuery();
     try {
-      await updateOrderStatus(ctx.match[1], status, ctx.from.first_name);
+      const updated = await updateOrderStatus(ctx.match[1], status, ctx.from.first_name);
       await ctx.answerCallbackQuery("✅");
+      // updateOrderStatus asl buyurtma kartasini (adminMessageId) yangilaydi.
+      // Agar tugma boshqa xabardan — masalan "qabul qilinmadi" eslatmasidan — bosilgan bo'lsa,
+      // o'sha xabar o'zgarmay qolardi. Uni ham yangilangan kartaga aylantiramiz: tugma va matn to'g'ri bo'lsin.
+      const clickedId = ctx.callbackQuery.message?.message_id;
+      if (clickedId && clickedId !== updated.adminMessageId) {
+        try {
+          await ctx.editMessageText(adminOrderText(updated), {
+            parse_mode: "HTML",
+            link_preview_options: { is_disabled: true },
+            reply_markup: adminOrderKeyboard(updated),
+          });
+        } catch {
+          /* eski/tahrirlab bo'lmaydigan xabar — muhim emas */
+        }
+      }
     } catch (e) {
       await ctx.answerCallbackQuery({
         text: e instanceof OrderError ? e.message : "Xatolik yuz berdi",
