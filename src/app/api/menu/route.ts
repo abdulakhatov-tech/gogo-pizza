@@ -36,6 +36,7 @@ export async function GET() {
             name: p.name,
             description: p.description,
             image: productImage({ imageUrl: p.imageUrl, imageId: p.imageId ? String(p.imageId) : null }, 600),
+            discountPercent: p.discountPercent ?? 0,
             sizes: p.sizes.map((s) => ({ label: s.label ?? "", price: s.price })),
           })),
       }))

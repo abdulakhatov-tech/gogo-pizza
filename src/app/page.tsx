@@ -2,11 +2,11 @@ import Link from "next/link";
 import { connectDB } from "@/lib/db";
 import { Category, getSettings, Product } from "@/lib/models";
 import { productImage } from "@/lib/img";
-import { som } from "@/lib/format";
+import { discountedPrice, som } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
-interface PopularItem { id: string; name: string; price: number; image: string | null; emoji: string }
+interface PopularItem { id: string; name: string; price: number; image: string | null; emoji: string; discountPercent: number }
 
 async function loadPopular(): Promise<PopularItem[]> {
   try {
@@ -22,6 +22,7 @@ async function loadPopular(): Promise<PopularItem[]> {
       price: Math.min(...p.sizes.map((s) => s.price)),
       image: productImage({ imageUrl: p.imageUrl, imageId: p.imageId ? String(p.imageId) : null }, 600),
       emoji: emojiByCat.get(String(p.categoryId)) ?? "🍕",
+      discountPercent: p.discountPercent ?? 0,
     }));
     // Rasmli mahsulotlar oldinga — ko'rinishi chiroyliroq bo'ladi; eng ko'pi 6 ta
     items.sort((a, b) => (a.image ? 0 : 1) - (b.image ? 0 : 1));
@@ -163,10 +164,20 @@ export default async function Home() {
                     </div>
                   )}
                   <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-80" />
+                  {p.discountPercent > 0 && (
+                    <span className="absolute right-2 top-2 rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-extrabold shadow-md shadow-red-500/40">−{p.discountPercent}%</span>
+                  )}
                 </div>
                 <div className="flex flex-1 flex-col p-2.5">
                   <h3 className="line-clamp-2 text-sm font-bold leading-tight">{p.name}</h3>
-                  <span className="mt-auto pt-2 text-[15px] font-extrabold text-gold">{som(p.price)}</span>
+                  {p.discountPercent > 0 ? (
+                    <span className="mt-auto flex flex-col pt-2 leading-tight">
+                      <span className="text-[11px] text-muted line-through">{som(p.price)}</span>
+                      <span className="text-[15px] font-extrabold text-gold">{som(discountedPrice(p.price, p.discountPercent))}</span>
+                    </span>
+                  ) : (
+                    <span className="mt-auto pt-2 text-[15px] font-extrabold text-gold">{som(p.price)}</span>
+                  )}
                 </div>
               </Link>
             ))}
@@ -203,7 +214,7 @@ export default async function Home() {
       </section>
 
       {/* Contact band */}
-      <section className="mx-auto max-w-5xl px-6 py-10">
+      <section className="mx-auto max-w-5xl px-6 pb-16 pt-10 md:pb-24">
         <div className="grid gap-4 rounded-3xl border border-line bg-card p-6 sm:grid-cols-3">
           <div>
             <div className="text-xs font-semibold uppercase tracking-wide text-muted">Ish vaqti</div>
@@ -234,14 +245,24 @@ export default async function Home() {
         <div className="mb-4 flex items-center justify-center gap-3">
           {botUsername && (
             <a href={`https://t.me/${botUsername}`} target="_blank" rel="noopener noreferrer"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-card text-lg transition hover:border-brand/40 hover:-translate-y-0.5" aria-label="Telegram" title="Telegram">✈️</a>
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-card text-muted transition hover:-translate-y-0.5 hover:border-brand/40 hover:text-brand" aria-label="Telegram" title="Telegram">
+              <svg viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5" aria-hidden="true"><path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/></svg>
+            </a>
           )}
           {igUrl && (
             <a href={igUrl} target="_blank" rel="noopener noreferrer"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-card text-lg transition hover:border-brand/40 hover:-translate-y-0.5" aria-label="Instagram" title="Instagram">📷</a>
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-card text-muted transition hover:-translate-y-0.5 hover:border-brand/40 hover:text-brand" aria-label="Instagram" title="Instagram">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="5" ry="5" />
+                <circle cx="12" cy="12" r="3.8" />
+                <circle cx="17.3" cy="6.7" r="1.1" fill="currentColor" stroke="none" />
+              </svg>
+            </a>
           )}
           <a href={telHref}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-card text-lg transition hover:border-brand/40 hover:-translate-y-0.5" aria-label="Telefon" title="Telefon">📞</a>
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-card text-muted transition hover:-translate-y-0.5 hover:border-brand/40 hover:text-brand" aria-label="Telefon" title="Telefon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+          </a>
         </div>
         <p>© {new Date().getFullYear()} {shop.shopName}</p>
         <Link href="/admin" className="mt-2 inline-block text-muted/70 transition hover:text-muted">

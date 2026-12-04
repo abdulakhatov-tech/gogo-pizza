@@ -27,6 +27,7 @@ const productSchema = new Schema(
     imageId: { type: Schema.Types.ObjectId, ref: "Image", default: null },
     sizes: { type: [sizeSchema], validate: (v: unknown[]) => v.length > 0 },
     available: { type: Boolean, default: true },
+    discountPercent: { type: Number, default: 0, min: 0, max: 90 },
     sort: { type: Number, default: 0 },
   },
   { timestamps: true },

@@ -66,7 +66,7 @@ export default function AdminShell({ role, children }: { role: Role | null; chil
           <button onClick={logout} className="rounded-lg bg-card-2 px-3 py-1.5 text-xs font-semibold text-muted">↪ Chiqish</button>
         </header>
 
-        <main className="mx-auto max-w-5xl p-4 md:p-8">{children}</main>
+        <main className="mx-auto max-w-5xl p-4 md:p-8 md:pb-20">{children}</main>
 
         {/* Telefon: pastki menyu */}
         <nav className="fixed inset-x-0 bottom-0 z-40 grid border-t border-line bg-card md:hidden print:hidden"

@@ -1,6 +1,17 @@
 export const som = (n: number) =>
   Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " so'm";
 
+/** Chegirma foizi 0..90 oralig'iga keltiriladi. */
+export function clampDiscount(percent?: number | null): number {
+  return Math.max(0, Math.min(90, Math.round(percent ?? 0)));
+}
+
+/** Chegirma qo'llangan narx (butun songacha yaxlitlanadi). Server va klient bir xil hisoblaydi. */
+export function discountedPrice(price: number, percent?: number | null): number {
+  const pct = clampDiscount(percent);
+  return pct ? Math.round((price * (100 - pct)) / 100) : price;
+}
+
 export const STATUS_LABEL: Record<string, string> = {
   new: "🆕 Yangi",
   accepted: "👨‍🍳 Tayyorlanmoqda",

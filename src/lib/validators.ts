@@ -22,6 +22,7 @@ export const productInput = z.object({
     .min(1, "Kamida bitta narx kiriting")
     .max(6),
   available: z.boolean().default(true),
+  discountPercent: z.number().int().min(0).max(90).optional(),
   sort: z.number().int().optional(),
 });
 
