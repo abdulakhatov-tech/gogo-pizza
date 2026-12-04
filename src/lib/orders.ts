@@ -158,27 +158,61 @@ export async function linkWebOrder(orderId: string, token: string, tgId: number)
 }
 
 // ---------- Admin guruh uchun karta ----------
+/** Telefonni bir bosishda qo'ng'iroq qilsa bo'ladigan havolaga aylantiradi */
+function telLink(phone: string) {
+  const digits = phone.replace(/[^\d+]/g, "");
+  const tel = digits.startsWith("+") ? digits : `+${digits}`;
+  return `<a href="tel:${tel}">${esc(phone)}</a>`;
+}
+
+/** Joylashuvni "Xaritada ochish" havolasiga biriktiradi (Google Maps) */
+function mapLink(lat: number, lng: number) {
+  return `<a href="https://www.google.com/maps/search/?api=1&amp;query=${lat},${lng}">🗺 Xaritada ochish</a>`;
+}
+
 export function adminOrderText(o: OrderDoc) {
-  const lines = o.items.map(
-    (i) => `• ${i.name}${i.size ? ` (${i.size})` : ""} × ${i.qty} = ${som((i.price ?? 0) * (i.qty ?? 0))}`,
+  const items = o.items.map(
+    (i) => `• ${esc(i.name ?? "")}${i.size ? ` (${esc(i.size)})` : ""} × ${i.qty} — <b>${som((i.price ?? 0) * (i.qty ?? 0))}</b>`,
   );
-  return [
-    `🧾 Buyurtma #${o.number}  •  ${formatTime(o.createdAt)}${o.source === "web" ? "  •  🌐 Sayt" : ""}`,
-    `👤 ${o.customer?.name} — ${o.customer?.phone}`,
-    o.type === "delivery" ? `🚗 Yetkazib berish: ${o.address || "xarita bo'yicha"}` : "🏃 Olib ketish",
-    o.type === "delivery" && o.location
-      ? `📍 Xarita: https://maps.google.com/?q=${o.location.lat},${o.location.lng}`
-      : "",
-    `💰 ${PAYMENT_LABEL[o.payment]}`,
-    o.comment ? `💬 ${o.comment}` : "",
-    "",
-    ...lines,
-    o.deliveryFee ? `• Yetkazib berish: ${som(o.deliveryFee)}` : "",
-    `\nJami: ${som(o.total ?? 0)}`,
-    `\nHolat: ${STATUS_LABEL[o.status]}`,
-  ]
-    .filter((l) => l !== "")
-    .join("\n");
+
+  // Yetkazib berish / olib ketish qismi
+  const delivery =
+    o.type === "delivery"
+      ? [
+          "🚗 <b>Yetkazib berish</b>",
+          o.address ? `📍 ${esc(o.address)}` : "",
+          o.location && o.location.lat != null && o.location.lng != null ? mapLink(o.location.lat, o.location.lng) : "",
+          !o.address && !(o.location && o.location.lat != null && o.location.lng != null) ? "📍 <i>Manzil ko'rsatilmagan</i>" : "",
+        ]
+      : ["🏃 <b>Olib ketish</b>"];
+
+  // Bo'limlar — orasida bo'sh qator bilan ajratiladi
+  const sections = [
+    [
+      `🧾 <b>Buyurtma #${o.number}</b> · ${STATUS_LABEL[o.status]}`,
+      `🕒 ${formatTime(o.createdAt)}${o.source === "web" ? " · 🌐 Sayt" : ""}`,
+    ],
+    [
+      `👤 <b>${esc(o.customer?.name ?? "—")}</b>`,
+      o.customer?.phone ? `📞 ${telLink(o.customer.phone)}` : "",
+    ],
+    [
+      ...delivery,
+      PAYMENT_LABEL[o.payment],
+      o.comment ? `💬 ${esc(o.comment)}` : "",
+    ],
+    [
+      "🍽 <b>Buyurtma:</b>",
+      ...items,
+      o.deliveryFee ? `➕ Yetkazib berish — ${som(o.deliveryFee)}` : "",
+    ],
+    [`💰 <b>Jami: ${som(o.total ?? 0)}</b>`],
+  ];
+
+  return sections
+    .map((s) => s.filter(Boolean).join("\n"))
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 const BUTTON_LABEL: Record<string, string> = {
@@ -211,7 +245,11 @@ export function adminOrderKeyboard(o: OrderDoc) {
 async function notifyAdminNew(o: OrderDoc) {
   const chatId = await adminChatId();
   if (!chatId) return;
-  const msg = await tgApi().sendMessage(chatId, adminOrderText(o), { reply_markup: adminOrderKeyboard(o) });
+  const msg = await tgApi().sendMessage(chatId, adminOrderText(o), {
+    reply_markup: adminOrderKeyboard(o),
+    parse_mode: "HTML",
+    link_preview_options: { is_disabled: true },
+  });
   await Order.updateOne({ _id: o._id }, { adminMessageId: msg.message_id, adminChatId: chatId });
 }
 
@@ -269,8 +307,10 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus, by
   const tasks: Promise<unknown>[] = [];
   if (updated.adminChatId && updated.adminMessageId) {
     tasks.push(
-      api.editMessageText(updated.adminChatId, updated.adminMessageId, `${adminOrderText(updated)} (${by})`, {
+      api.editMessageText(updated.adminChatId, updated.adminMessageId, `${adminOrderText(updated)}\n<i>— ${esc(by)}</i>`, {
         reply_markup: adminOrderKeyboard(updated),
+        parse_mode: "HTML",
+        link_preview_options: { is_disabled: true },
       }),
     );
   }
@@ -322,13 +362,15 @@ export async function remindStaleOrders() {
 
     const mins = Math.round((now - new Date(o.createdAt).getTime()) / 60_000);
     const text =
-      `⏰ DIQQAT: #${o.number} buyurtma ${mins} daqiqadan beri qabul qilinmadi!\n` +
-      `👤 ${o.customer?.name} — ${o.customer?.phone}\n` +
+      `⏰ <b>DIQQAT:</b> #${o.number} buyurtma <b>${mins} daqiqadan</b> beri qabul qilinmadi!\n` +
+      `👤 <b>${esc(o.customer?.name ?? "—")}</b>${o.customer?.phone ? ` — ${telLink(o.customer.phone)}` : ""}\n` +
       `💰 ${som(o.total ?? 0)}\n\n` +
       `Iltimos, tezda qabul qiling yoki mijoz bilan bog'laning.`;
     try {
       await api.sendMessage(chatId, text, {
         reply_markup: adminOrderKeyboard(o),
+        parse_mode: "HTML",
+        link_preview_options: { is_disabled: true },
         ...(o.adminChatId === chatId && o.adminMessageId
           ? { reply_parameters: { message_id: o.adminMessageId, allow_sending_without_reply: true } }
           : {}),
