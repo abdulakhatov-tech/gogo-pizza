@@ -6,7 +6,7 @@ import { Button, Card, ErrorText, inputCls, Label, Toggle } from "@/components/a
 
 interface Settings {
   shopName: string; slogan: string; phone: string; address: string; workHours: string;
-  deliveryFee: number; minOrder: number; isOpen: boolean; adminChatId: number | null;
+  deliveryFee: number; minOrder: number; isOpen: boolean; instagram: string; adminChatId: number | null;
 }
 
 export default function SettingsPage() {
@@ -28,7 +28,7 @@ export default function SettingsPage() {
         json: patch ?? {
           shopName: s.shopName, slogan: s.slogan, phone: s.phone, address: s.address, workHours: s.workHours,
           deliveryFee: Number(s.deliveryFee) || 0, minOrder: Number(s.minOrder) || 0, isOpen: s.isOpen,
-          adminChatId: s.adminChatId ? Number(s.adminChatId) : null,
+          instagram: s.instagram ?? "", adminChatId: s.adminChatId ? Number(s.adminChatId) : null,
         },
       });
       setS(settings);
@@ -64,6 +64,9 @@ export default function SettingsPage() {
           <Label text="Telefon"><input value={s.phone} onChange={(e) => set("phone", e.target.value)} className={inputCls} /></Label>
           <Label text="Ish vaqti"><input value={s.workHours} onChange={(e) => set("workHours", e.target.value)} className={inputCls} /></Label>
           <Label text="Manzil"><input value={s.address} onChange={(e) => set("address", e.target.value)} className={inputCls} /></Label>
+          <Label text="Instagram (havola yoki @foydalanuvchi)">
+            <input value={s.instagram ?? ""} onChange={(e) => set("instagram", e.target.value)} className={inputCls} placeholder="https://instagram.com/... yoki @nomi" />
+          </Label>
           <Label text="Yetkazib berish narxi (so'm)">
             <input value={s.deliveryFee} inputMode="numeric" onChange={(e) => set("deliveryFee", Number(e.target.value.replace(/\D/g, "")))} className={inputCls} />
           </Label>

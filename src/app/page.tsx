@@ -31,8 +31,13 @@ async function loadPopular(): Promise<PopularItem[]> {
   }
 }
 
-// Ijtimoiy tarmoq havolalari — haqiqiy manzillarni shu yerga qo'ying ("" = yashiriladi)
-const INSTAGRAM_URL = "";
+// Instagram qiymatini to'liq havolaga aylantiramiz (bo'sh bo'lsa — yashiriladi)
+function instagramUrl(v: string | null | undefined): string | null {
+  const t = (v ?? "").trim();
+  if (!t) return null;
+  if (/^https?:\/\//i.test(t)) return t;
+  return `https://instagram.com/${t.replace(/^@/, "")}`;
+}
 
 const DEFAULTS = {
   shopName: "GoGo Pizza Zafarobod",
@@ -41,6 +46,7 @@ const DEFAULTS = {
   address: "Zafarobod",
   workHours: "10:00 – 23:00",
   isOpen: true,
+  instagram: "",
 };
 
 async function loadShop() {
@@ -54,6 +60,7 @@ async function loadShop() {
       address: s.address ?? DEFAULTS.address,
       workHours: s.workHours ?? DEFAULTS.workHours,
       isOpen: s.isOpen ?? DEFAULTS.isOpen,
+      instagram: s.instagram ?? DEFAULTS.instagram,
     };
   } catch {
     return DEFAULTS;
@@ -76,6 +83,7 @@ export default async function Home() {
   const [shop, popular] = await Promise.all([loadShop(), loadPopular()]);
   const botUsername = process.env.BOT_USERNAME?.replace(/^@/, "") || null;
   const telHref = `tel:${shop.phone.replace(/[^\d+]/g, "")}`;
+  const igUrl = instagramUrl(shop.instagram);
 
   return (
     <main className="flex min-h-dvh flex-col bg-ink text-white">
@@ -228,8 +236,8 @@ export default async function Home() {
             <a href={`https://t.me/${botUsername}`} target="_blank" rel="noopener noreferrer"
               className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-card text-lg transition hover:border-brand/40 hover:-translate-y-0.5" aria-label="Telegram" title="Telegram">✈️</a>
           )}
-          {INSTAGRAM_URL && (
-            <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer"
+          {igUrl && (
+            <a href={igUrl} target="_blank" rel="noopener noreferrer"
               className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-card text-lg transition hover:border-brand/40 hover:-translate-y-0.5" aria-label="Instagram" title="Instagram">📷</a>
           )}
           <a href={telHref}
