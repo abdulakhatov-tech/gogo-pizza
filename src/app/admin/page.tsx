@@ -43,6 +43,20 @@ function getCtx(): AudioContext | null {
   } catch { return null; }
 }
 
+/** Yangi buyurtma kelganda brauzer bildirishnomasi (tab orqada bo'lsa ham ko'rinadi). */
+function notifyNewOrders(count: number) {
+  try {
+    if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+    // Tab ochiq va ko'rinib turgan bo'lsa ovoz yetarli — ortiqcha bildirishnoma bermaymiz.
+    if (document.visibilityState === "visible") return;
+    const n = new Notification("🔴 Yangi buyurtma", {
+      body: count > 1 ? `${count} ta yangi buyurtma keldi` : "Yangi buyurtma keldi",
+      tag: "gg-new-order",
+    });
+    n.onclick = () => { try { window.focus(); } catch { /* fokus bermasa ham */ } n.close(); };
+  } catch { /* qo'llab-quvvatlanmasa, jim o'tkazamiz */ }
+}
+
 /** Uch tovushli ohang. repeat — necha marta takrorlanadi (yangi buyurtma = 2). */
 function chime(repeat = 1) {
   const ctx = getCtx();
@@ -64,6 +78,18 @@ function chime(repeat = 1) {
       o.stop(t + 0.2);
     });
   }
+}
+
+/** Faol buyurtma necha vaqtdan beri kutmoqda — kechikkani sari rangi qizaradi. */
+function orderAge(createdAt: string, status: string): { text: string; cls: string } | null {
+  if (!["new", "accepted", "ready", "on_way"].includes(status)) return null;
+  const mins = Math.max(0, Math.floor((Date.now() - new Date(createdAt).getTime()) / 60000));
+  const human = mins < 60 ? `${mins} daq` : `${Math.floor(mins / 60)} s ${mins % 60} daq`;
+  const cls =
+    mins >= 15 ? "bg-red-500/20 text-red-300 animate-pulse"
+    : mins >= 7 ? "bg-gold/20 text-gold"
+    : "bg-card-2 text-muted";
+  return { text: `⏱ ${human}`, cls };
 }
 
 export default function OrdersPage() {
@@ -100,7 +126,13 @@ export default function OrdersPage() {
     setSound((s) => {
       const next = !s;
       try { localStorage.setItem("gg_admin_sound", next ? "1" : "0"); } catch { /* storage yo'q */ }
-      if (next) chime(1);
+      if (next) {
+        chime(1);
+        // Yoqilganda brauzer bildirishnomasiga ruxsat so'raymiz (foydalanuvchi harakati).
+        try {
+          if (typeof Notification !== "undefined" && Notification.permission === "default") void Notification.requestPermission();
+        } catch { /* qo'llab-quvvatlanmasa */ }
+      }
       return next;
     });
 
@@ -108,7 +140,8 @@ export default function OrdersPage() {
     try {
       const { orders } = await api<{ orders: Order[] }>(`/api/admin/orders?scope=${scope}`);
       const newIds = orders.filter((o) => o.status === "new").map((o) => o._id);
-      if (known.current && sound && newIds.some((id) => !known.current!.has(id))) chime(2);
+      const freshIds = known.current ? newIds.filter((id) => !known.current!.has(id)) : [];
+      if (sound && freshIds.length > 0) { chime(2); notifyNewOrders(freshIds.length); }
       known.current = new Set([...(known.current ?? []), ...newIds]);
       setOrders(orders);
       setError("");
@@ -164,7 +197,7 @@ export default function OrdersPage() {
         <div className="flex items-center gap-2">
           <button onClick={toggleSound}
             className={`rounded-xl px-3 py-2 text-sm ${sound ? "bg-green-500/15 text-green-300" : "bg-card-2 text-muted"}`}>
-            {sound ? "🔔 Ovoz yoqiq" : "🔕 Ovoz o'chiq"}
+            {sound ? "🔔 Signal yoqiq" : "🔕 Signal o'chiq"}
           </button>
           <div className="flex rounded-xl bg-card-2 p-1">
             {SCOPES.map((s) => (
@@ -213,7 +246,9 @@ export default function OrdersPage() {
       )}
 
       <div className="grid gap-4 md:grid-cols-2">
-        {shown.map((o) => (
+        {shown.map((o) => {
+          const age = orderAge(o.createdAt, o.status);
+          return (
           <Card key={o._id} className={`border-2 ${STATUS_STYLE[o.status]}`}>
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -221,7 +256,10 @@ export default function OrdersPage() {
                   <span className="text-lg font-extrabold">#{o.number}</span>
                   <span className="text-xs text-muted">{o.source === "web" ? "🌐 Sayt" : "✈️ Telegram"}</span>
                 </div>
-                <div className="text-xs text-muted">{formatTime(o.createdAt)}</div>
+                <div className="mt-0.5 flex items-center gap-2">
+                  <span className="text-xs text-muted">{formatTime(o.createdAt)}</span>
+                  {age && <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${age.cls}`}>{age.text}</span>}
+                </div>
               </div>
               <span className="rounded-full bg-card-2 px-3 py-1 text-xs font-semibold">{STATUS_LABEL[o.status]}</span>
             </div>
@@ -271,7 +309,8 @@ export default function OrdersPage() {
               </div>
             )}
           </Card>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
