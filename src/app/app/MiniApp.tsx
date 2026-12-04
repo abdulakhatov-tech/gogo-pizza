@@ -421,7 +421,7 @@ export default function MiniApp() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Taom qidirish..."
-                  className="w-full rounded-2xl border border-line bg-card py-3 pl-11 pr-11 text-sm text-white placeholder:text-muted/60 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/25"
+                  className="w-full rounded-2xl border border-line bg-card py-3 pl-11 pr-11 text-sm text-white placeholder:text-muted outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/25"
                 />
                 {search && (
                   <button
@@ -775,13 +775,13 @@ export default function MiniApp() {
 
 // ================= Komponentlar =================
 const inputCls =
-  "w-full rounded-xl border border-line bg-card px-4 py-3 text-[15px] text-white placeholder:text-muted/60 outline-none focus:border-brand";
+  "w-full rounded-xl border border-line bg-card px-4 py-3 text-[15px] text-white placeholder:text-muted outline-none focus:border-brand";
 
 function Splash() {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-4">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/logo.png" alt="" className="h-28 w-28 animate-pulse rounded-full" />
+      <img src="/logo-sm.png" width="256" height="256" alt="" className="h-28 w-28 animate-pulse rounded-full" />
       <p className="text-sm text-muted">Menyu yuklanmoqda...</p>
     </div>
   );
@@ -792,7 +792,7 @@ function Header({ shop, onOrders, hasOrders, showHome }: { shop: Shop; onOrders?
     <header className="relative px-4 pb-4 pt-5 md:px-6 md:pt-8 bg-[radial-gradient(ellipse_30%_140%_at_70%_0%,rgba(255,107,0,0.2),transparent_100%)]">
       <div className="relative flex items-center gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.png" alt={shop.name} className="h-14 w-14 rounded-full ring-2 ring-brand/60 md:h-20 md:w-20" />
+        <img src="/logo-sm.png" width="256" height="256" alt={shop.name} className="h-14 w-14 rounded-full ring-2 ring-brand/60 md:h-20 md:w-20" />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-lg font-extrabold leading-tight md:text-2xl">{shop.name}</h1>
           <p className="text-xs font-semibold tracking-wide text-gold">{shop.slogan}</p>
@@ -820,7 +820,7 @@ function Thumb({ src, emoji, className, emojiSize = "text-5xl sm:text-6xl" }: {
 }) {
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt="" loading="lazy" className={`${className} object-cover`} />
+    <img src={src} alt="" width={600} height={600} loading="lazy" decoding="async" className={`${className} object-cover`} />
   ) : (
     <div className={`${className} placeholder-food relative flex items-center justify-center overflow-hidden`}>
       <span className={`select-none ${emojiSize} drop-shadow-[0_8px_16px_rgba(0,0,0,0.55)]`}>{emoji}</span>

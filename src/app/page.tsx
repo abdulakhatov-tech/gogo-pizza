@@ -5,7 +5,9 @@ import { Category, getSettings, Product } from "@/lib/models";
 import { productImage } from "@/lib/img";
 import { discountedPrice, som } from "@/lib/format";
 
-export const dynamic = "force-dynamic";
+// Sahifa 60 soniyada bir qayta quriladi (ISR) — tez ochiladi, lekin do'kon holati/menyu
+// o'zgarishi eng ko'pi 60s ichida aks etadi. Darhol kerak bo'lsa bu qiymatni kamaytiring.
+export const revalidate = 60;
 
 interface PopularItem { id: string; name: string; price: number; image: string | null; emoji: string; discountPercent: number }
 
@@ -21,7 +23,7 @@ async function loadPopular(): Promise<PopularItem[]> {
       id: String(p._id),
       name: p.name,
       price: Math.min(...p.sizes.map((s) => s.price)),
-      image: productImage({ imageUrl: p.imageUrl, imageId: p.imageId ? String(p.imageId) : null }, 600),
+      image: productImage({ imageUrl: p.imageUrl, imageId: p.imageId ? String(p.imageId) : null }, 400),
       emoji: emojiByCat.get(String(p.categoryId)) ?? "🍕",
       discountPercent: p.discountPercent ?? 0,
     }));
@@ -93,7 +95,7 @@ export default async function Home() {
 
         <div className="relative mx-auto flex max-w-3xl flex-col items-center px-6 pb-14 pt-16 text-center md:pt-24">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt={shop.shopName} className="h-28 w-28 rounded-full ring-4 ring-brand/40 md:h-32 md:w-32" />
+          <img src="/logo-sm.png" width="256" height="256" alt={shop.shopName} fetchPriority="high" className="h-28 w-28 rounded-full ring-4 ring-brand/40 md:h-32 md:w-32" />
 
           <span
             className={`mt-6 inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold ${
@@ -151,7 +153,7 @@ export default async function Home() {
                 <div className="relative overflow-hidden">
                   {p.image ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={p.image} alt={p.name} className="aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-[1.06]" />
+                    <img src={p.image} alt={p.name} width={400} height={400} loading="lazy" decoding="async" className="aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-[1.06]" />
                   ) : (
                     <div className="placeholder-food flex aspect-square w-full items-center justify-center">
                       <span className="select-none text-5xl drop-shadow-[0_8px_16px_rgba(0,0,0,0.55)]">{p.emoji}</span>

@@ -37,7 +37,7 @@ export default function AdminShell({ role, children }: { role: Role | null; chil
         <aside className="fixed inset-y-0 left-0 hidden w-56 flex-col border-r border-line bg-card p-4 md:flex print:hidden">
           <div className="mb-6 flex items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.png" alt="" className="h-10 w-10 rounded-full" />
+            <img src="/logo-sm.png" width="256" height="256" alt="" className="h-10 w-10 rounded-full" />
             <div className="text-sm font-extrabold leading-tight">
               GoGo Pizza
               <div className="text-xs font-normal text-muted">{role ? ROLE_LABELS[role] : "Admin panel"}</div>
@@ -62,7 +62,7 @@ export default function AdminShell({ role, children }: { role: Role | null; chil
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-card px-4 py-3 md:hidden print:hidden">
           <div className="flex items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.png" alt="" className="h-8 w-8 rounded-full" />
+            <img src="/logo-sm.png" width="256" height="256" alt="" className="h-8 w-8 rounded-full" />
             <span className="text-sm font-extrabold">GoGo Pizza <span className="font-normal text-muted">{role ? ROLE_LABELS[role] : "Admin"}</span></span>
           </div>
           <div className="flex items-center gap-2">

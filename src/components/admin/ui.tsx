@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 export const inputCls =
-  "w-full rounded-xl border border-line bg-ink px-3 py-2.5 text-sm text-white placeholder:text-muted/60 outline-none focus:border-brand";
+  "w-full rounded-xl border border-line bg-ink px-3 py-2.5 text-sm text-white placeholder:text-muted outline-none focus:border-brand";
 
 export function Button({ variant = "primary", className = "", ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" | "danger" }) {
   const v =
