@@ -1,12 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Button, ErrorText, inputCls } from "@/components/admin/ui";
 import { ROLE_LABELS, ROLES } from "@/lib/roles";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [role, setRole] = useState<string>("admin");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -22,7 +20,9 @@ export default function LoginPage() {
       body: JSON.stringify({ role, password }),
     });
     setLoading(false);
-    if (res.ok) router.push("/admin");
+    // To'liq navigatsiya — server layout yangi rol cookie'si bilan qayta render qilsin
+    // (aks holda rol almashtirilsa, nav eski rolda qolib ketadi)
+    if (res.ok) window.location.href = "/admin";
     else setError((await res.json().catch(() => ({}))).error ?? "Xatolik");
   };
 

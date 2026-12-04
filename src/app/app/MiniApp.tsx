@@ -339,12 +339,15 @@ export default function MiniApp() {
           <Header shop={shop} onOrders={() => setView("orders")} hasOrders={!!myOrders?.length || hasWebOrders} showHome={!tg} />
           <div className="sticky top-0 z-20 border-b border-line bg-ink/95 backdrop-blur">
             <div className="px-4 pt-3 md:px-6">
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="🔍 Taom qidirish..."
-                className="w-full rounded-xl border border-line bg-card px-4 py-2.5 text-sm text-white placeholder:text-muted/60 outline-none focus:border-brand"
-              />
+              <div className="relative">
+                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-base text-muted">🔍</span>
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Taom qidirish..."
+                  className="w-full rounded-2xl border border-line bg-card py-3 pl-11 pr-4 text-sm text-white placeholder:text-muted/60 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/25"
+                />
+              </div>
             </div>
             {q ? (
               <div className="h-3" />
@@ -354,8 +357,10 @@ export default function MiniApp() {
                   <button
                     key={c.id}
                     onClick={() => scrollToCat(c.id)}
-                    className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition ${
-                      activeCat === c.id ? "bg-brand text-white" : "bg-card-2 text-muted"
+                    className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition ${
+                      activeCat === c.id
+                        ? "border-brand bg-brand text-white shadow-md shadow-brand/30"
+                        : "border-line bg-card text-white/70 hover:border-brand/40 hover:text-white"
                     }`}
                   >
                     {c.emoji} {c.name}
@@ -406,7 +411,7 @@ export default function MiniApp() {
               <div className="space-y-3">
                 {lines.map((l) => (
                   <div key={`${l.productId}-${l.sizeIndex}`} className="flex items-center gap-3 rounded-2xl bg-card p-3">
-                    <Thumb src={l.product.image} emoji="🍕" className="h-16 w-16 rounded-xl" />
+                    <Thumb src={l.product.image} emoji="🍕" emojiSize="text-3xl" className="h-16 w-16 rounded-xl" />
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-semibold">{l.product.name}</div>
                       {l.size.label && <div className="text-xs text-muted">{l.size.label}</div>}
@@ -638,12 +643,12 @@ function Header({ shop, onOrders, hasOrders, showHome }: { shop: Shop; onOrders?
           </p>
         </div>
         {showHome && (
-          <Link href="/" className="rounded-full bg-card-2 p-3 text-lg" aria-label="Bosh sahifa" title="Bosh sahifa">🏠</Link>
+          <Link href="/" className="rounded-full border border-line bg-card/70 p-3 text-lg backdrop-blur transition hover:border-brand/40" aria-label="Bosh sahifa" title="Bosh sahifa">🏠</Link>
         )}
         {onOrders && (
-          <button onClick={onOrders} className="relative rounded-full bg-card-2 p-3 text-lg" aria-label="Buyurtmalarim">
+          <button onClick={onOrders} className="relative rounded-full border border-line bg-card/70 p-3 text-lg backdrop-blur transition hover:border-brand/40" aria-label="Buyurtmalarim">
             📦
-            {hasOrders && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-brand" />}
+            {hasOrders && <span className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-brand ring-2 ring-ink" />}
           </button>
         )}
       </div>
@@ -651,13 +656,16 @@ function Header({ shop, onOrders, hasOrders, showHome }: { shop: Shop; onOrders?
   );
 }
 
-function Thumb({ src, emoji, className }: { src: string | null; emoji: string; className: string }) {
+function Thumb({ src, emoji, className, emojiSize = "text-5xl sm:text-6xl" }: {
+  src: string | null; emoji: string; className: string; emojiSize?: string;
+}) {
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img src={src} alt="" loading="lazy" className={`${className} object-cover`} />
   ) : (
-    <div className={`${className} flex items-center justify-center bg-gradient-to-br from-brand/30 via-card-2 to-gold/20 text-4xl`}>
-      {emoji}
+    <div className={`${className} placeholder-food relative flex items-center justify-center overflow-hidden`}>
+      <span className={`select-none ${emojiSize} drop-shadow-[0_8px_16px_rgba(0,0,0,0.55)]`}>{emoji}</span>
+      <span className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-white/5" />
     </div>
   );
 }
@@ -667,27 +675,32 @@ function ProductCard({ product, emoji, inCart, onOpen, onQuickAdd }: {
 }) {
   const minPrice = Math.min(...product.sizes.map((s) => s.price));
   return (
-    <div className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl bg-card transition hover:ring-1 hover:ring-brand/50" onClick={onOpen}>
-      <div className="relative">
-        <Thumb src={product.image} emoji={emoji} className="aspect-square w-full" />
+    <div
+      className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-sm transition duration-200 hover:-translate-y-1 hover:border-brand/40 hover:shadow-xl hover:shadow-black/40"
+      onClick={onOpen}
+    >
+      <div className="relative overflow-hidden">
+        <Thumb src={product.image} emoji={emoji} className="aspect-square w-full transition-transform duration-300 group-hover:scale-[1.06]" />
+        <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-80" />
         {inCart > 0 && (
-          <span className="absolute left-2 top-2 rounded-full bg-brand px-2 py-0.5 text-xs font-bold">{inCart}</span>
+          <span className="absolute left-2 top-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-2 text-xs font-bold shadow-md shadow-brand/40">{inCart}</span>
         )}
       </div>
       <div className="flex flex-1 flex-col p-2.5 sm:p-3">
         <h3 className="line-clamp-2 text-sm font-bold leading-tight">{product.name}</h3>
         {product.description && <p className="mt-1 line-clamp-2 text-xs text-muted">{product.description}</p>}
         <div className="mt-auto flex items-center justify-between gap-1 pt-3">
-          <span className="min-w-0 whitespace-nowrap text-[13px] font-extrabold text-gold sm:text-sm">
-            {product.sizes.length > 1 && <span className="text-xs font-normal text-muted max-[400px]:hidden">dan </span>}
-            {som(minPrice)}
-          </span>
+          <span className="min-w-0 whitespace-nowrap text-[15px] font-extrabold text-gold">{som(minPrice)}</span>
           <button
             onClick={(e) => { e.stopPropagation(); onQuickAdd(); }}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand text-xl font-bold leading-none transition hover:bg-brand-dark active:scale-90"
-            aria-label="Qo'shish"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand shadow-md shadow-brand/30 transition hover:bg-brand-dark active:scale-90"
+            aria-label="Savatga qo'shish"
           >
-            +
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px]" aria-hidden="true">
+              <circle cx="9" cy="20" r="1.4" />
+              <circle cx="18" cy="20" r="1.4" />
+              <path d="M2.5 3h2l2.3 11.4a1.6 1.6 0 0 0 1.6 1.3h8.1a1.6 1.6 0 0 0 1.6-1.3L21 7H6" />
+            </svg>
           </button>
         </div>
       </div>
@@ -721,7 +734,7 @@ function ProductSheet({ product, emoji, onClose, onAdd, haptic, tg }: {
       <div className="animate-sheet relative max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-card pb-6 sm:max-w-lg sm:rounded-3xl md:max-w-3xl md:pb-0" onClick={(e) => e.stopPropagation()}>
         <div className="md:grid md:grid-cols-2">
         <div className="relative">
-          <Thumb src={product.image} emoji={emoji} className="aspect-[4/3] w-full md:aspect-auto md:h-full md:min-h-[420px]" />
+          <Thumb src={product.image} emoji={emoji} emojiSize="text-7xl sm:text-8xl" className="aspect-[4/3] w-full md:aspect-auto md:h-full md:min-h-[420px]" />
           <button onClick={onClose} className="absolute right-3 top-3 h-9 w-9 rounded-full bg-black/60 text-lg" aria-label="Yopish">✕</button>
         </div>
         <div className="p-5 md:flex md:flex-col md:justify-center md:p-8">

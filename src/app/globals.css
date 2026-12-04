@@ -40,3 +40,23 @@ body {
 .animate-sheet { animation: sheet-up 0.22s ease-out; }
 .animate-fade { animation: fade-in 0.18s ease-out; }
 .animate-pop { animation: pop 0.3s ease-out; }
+
+/* Rasmsiz mahsulotlar uchun iliq, "mazali" placeholder foni */
+.placeholder-food {
+  background-color: #151515;
+  background-image:
+    radial-gradient(135% 120% at 50% -15%, rgba(255, 107, 0, 0.28), transparent 58%),
+    radial-gradient(120% 120% at 50% 118%, rgba(255, 184, 0, 0.16), transparent 55%);
+}
+
+/* Yumshoq pastki qism soyasi (fade) */
+.mask-fade-b {
+  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+}
+
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-10px) rotate(4deg); }
+}
+.animate-float { animation: float-slow 6s ease-in-out infinite; }
