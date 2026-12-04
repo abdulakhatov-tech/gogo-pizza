@@ -866,7 +866,7 @@ function ProductCard({ product, emoji, inCart, onOpen, onQuickAdd }: {
   };
   return (
     <div
-      className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-sm transition duration-200 hover:-translate-y-1 hover:border-brand/40 hover:shadow-xl hover:shadow-black/40"
+      className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-sm transition duration-200 hover:-translate-y-1 hover:border-brand/40 hover:shadow-xl hover:shadow-black/40"
       onClick={onOpen}
     >
       <div className="relative overflow-hidden">
