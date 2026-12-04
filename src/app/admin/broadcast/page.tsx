@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/components/admin/api";
-import { Button, Card, ErrorText, Label } from "@/components/admin/ui";
+import { Button, Card, ErrorText, Label, useConfirm } from "@/components/admin/ui";
 import { som } from "@/lib/format";
 
 interface DiscountedItem {
@@ -46,6 +46,7 @@ export default function BroadcastPage() {
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
   const runningRef = useRef(false);
+  const { confirm, confirmUI } = useConfirm();
 
   const load = async () => {
     try {
@@ -86,7 +87,7 @@ export default function BroadcastPage() {
     if (!info) return;
     setError("");
     if (!message.trim()) return setError("Xabar matnini kiriting");
-    if (!window.confirm(`${info.recipients} ta mijozga xabar yuborilsinmi?\n\nBu amalni ortga qaytarib bo'lmaydi.`)) return;
+    if (!(await confirm({ title: `${info.recipients} ta mijozga xabar yuborilsinmi?`, body: "Xabar darhol jo'natiladi — buni ortga qaytarib bo'lmaydi.", confirmLabel: "Ha, yuborish" }))) return;
     try {
       const { id, total } = await api<{ id: string; total: number }>("/api/admin/broadcast", { method: "POST", json: { message } });
       setProgress({ id, total, sent: 0, failed: 0, blocked: 0, processed: 0, done: false, status: "sending" });
@@ -211,6 +212,7 @@ export default function BroadcastPage() {
           {info.last.failed ? `, ${info.last.failed} xato` : ""}.
         </p>
       )}
+      {confirmUI}
     </div>
   );
 }

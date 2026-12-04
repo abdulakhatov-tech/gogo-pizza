@@ -22,6 +22,7 @@ export async function GET() {
       deliveryFee: settings.deliveryFee,
       minOrder: settings.minOrder,
       isOpen: settings.isOpen,
+      instagram: settings.instagram ?? "",
       botUsername: process.env.BOT_USERNAME?.replace(/^@/, "") || null,
     },
     categories: categories

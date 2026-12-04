@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/components/admin/api";
 import { useRole } from "@/components/admin/AdminShell";
-import { Button, Card, ErrorText, inputCls, Label, Modal, Toggle } from "@/components/admin/ui";
+import { Button, Card, ErrorText, inputCls, Label, Modal, Select, Toggle, useConfirm } from "@/components/admin/ui";
 import { som } from "@/lib/format";
 import { productImage } from "@/lib/img";
 import { roleAtLeast } from "@/lib/roles";
@@ -18,6 +18,7 @@ interface Product {
 export default function MenuPage() {
   const role = useRole();
   const canEdit = roleAtLeast(role, "superadmin");
+  const { confirm, confirmUI } = useConfirm();
   const [categories, setCategories] = useState<Category[] | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [editProduct, setEditProduct] = useState<Partial<Product> | null>(null);
@@ -39,7 +40,7 @@ export default function MenuPage() {
     await api(`/api/admin/products/${p._id}`, { method: "PATCH", json: { available: !p.available } }).catch((e) => { alert(e.message); load(); });
   };
   const deleteCategory = async (c: Category) => {
-    if (!confirm(`"${c.name}" bo'limini o'chirasizmi?`)) return;
+    if (!(await confirm({ title: `"${c.name}" bo'limini o'chirasizmi?`, body: "Bo'lim o'chiriladi. Buni ortga qaytarib bo'lmaydi.", confirmLabel: "O'chirish", danger: true }))) return;
     try { await api(`/api/admin/categories/${c._id}`, { method: "DELETE" }); await load(); } catch (e) { alert((e as Error).message); }
   };
 
@@ -142,6 +143,7 @@ export default function MenuPage() {
       {editCategory && (
         <CategoryModal category={editCategory} onClose={() => setEditCategory(null)} onSaved={() => { setEditCategory(null); load(); }} />
       )}
+      {confirmUI}
     </div>
   );
 }
@@ -243,6 +245,7 @@ function ProductModal({ product, categories, onClose, onSaved }: {
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const { confirm, confirmUI } = useConfirm();
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   const preview = productImage({ imageUrl: form.imageUrl, imageId: form.imageId }, 300);
@@ -301,11 +304,13 @@ function ProductModal({ product, categories, onClose, onSaved }: {
   };
 
   const remove = async () => {
-    if (!product._id || !confirm(`"${product.name}" ni o'chirasizmi?`)) return;
+    if (!product._id) return;
+    if (!(await confirm({ title: `"${product.name}" ni o'chirasizmi?`, body: "Mahsulot menyudan butunlay o'chiriladi.", confirmLabel: "O'chirish", danger: true }))) return;
     try { await api(`/api/admin/products/${product._id}`, { method: "DELETE" }); onSaved(); } catch (e) { setError((e as Error).message); }
   };
 
   return (
+    <>
     <Modal title={product._id ? "Mahsulotni tahrirlash" : "Yangi mahsulot"} onClose={onClose}>
       <div className="space-y-4">
         <div className="flex items-center gap-4">
@@ -330,9 +335,9 @@ function ProductModal({ product, categories, onClose, onSaved }: {
           <textarea value={form.description} onChange={(e) => set("description", e.target.value)} rows={2} className={inputCls} placeholder="Pepperoni, motsarella, pomidor sousi" />
         </Label>
         <Label text="Bo'lim">
-          <select value={form.categoryId} onChange={(e) => set("categoryId", e.target.value)} className={inputCls}>
+          <Select value={form.categoryId} onChange={(e) => set("categoryId", e.target.value)}>
             {categories.map((c) => <option key={c._id} value={c._id}>{c.emoji} {c.name}</option>)}
-          </select>
+          </Select>
         </Label>
 
         <div>
@@ -373,5 +378,7 @@ function ProductModal({ product, categories, onClose, onSaved }: {
         </div>
       </div>
     </Modal>
+    {confirmUI}
+    </>
   );
 }

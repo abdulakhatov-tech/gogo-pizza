@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/components/admin/api";
-import { Button, Card } from "@/components/admin/ui";
+import { Button, Card, useConfirm } from "@/components/admin/ui";
 import { formatTime, nextStatuses, PAYMENT_LABEL, som, STATUS_LABEL } from "@/lib/format";
 
 interface Order {
@@ -100,6 +100,7 @@ export default function OrdersPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [sound, setSound] = useState(false);
   const known = useRef<Set<string> | null>(null);
+  const { confirm, confirmUI } = useConfirm();
 
   // Ovoz sozlamasi qayta ochilganda ham saqlanib qoladi
   useEffect(() => {
@@ -158,7 +159,7 @@ export default function OrdersPage() {
   }, [load]);
 
   const setStatus = async (o: Order, status: string) => {
-    if (status === "cancelled" && !confirm(`#${o.number} buyurtmani bekor qilasizmi? Mijozga xabar boradi.`)) return;
+    if (status === "cancelled" && !(await confirm({ title: `#${o.number} buyurtmani bekor qilasizmi?`, body: "Mijozga bekor qilingani haqida xabar boradi.", confirmLabel: "Ha, bekor qilish", danger: true }))) return;
     setBusy(o._id);
     try {
       await api(`/api/admin/orders/${o._id}`, { method: "PATCH", json: { status } });
@@ -312,6 +313,7 @@ export default function OrdersPage() {
           );
         })}
       </div>
+      {confirmUI}
     </div>
   );
 }

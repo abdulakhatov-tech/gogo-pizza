@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 export const inputCls =
   "w-full rounded-xl border border-line bg-ink px-3 py-2.5 text-sm text-white placeholder:text-muted/60 outline-none focus:border-brand";
@@ -15,6 +15,23 @@ export function Button({ variant = "primary", className = "", ...p }: React.Butt
 
 export function Card({ className = "", ...p }: React.HTMLAttributes<HTMLDivElement>) {
   return <div {...p} className={`rounded-2xl border border-line bg-card p-4 ${className}`} />;
+}
+
+/** Brauzerning xunuk standart o'qi o'rniga bir xil chevron ikonli dropdown. */
+export function Select({ className = "", children, ...p }: React.SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <div className="relative">
+      <select {...p} className={`${inputCls} cursor-pointer appearance-none pr-10 ${className}`}>
+        {children}
+      </select>
+      <svg
+        className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+        viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"
+      >
+        <path d="M6 8l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </div>
+  );
 }
 
 export function Label({ text, children }: { text: string; children: React.ReactNode }) {
@@ -59,4 +76,45 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
 export function ErrorText({ text }: { text?: string }) {
   if (!text) return null;
   return <p className="rounded-xl bg-red-500/15 p-3 text-sm text-red-300">{text}</p>;
+}
+
+interface ConfirmOpts {
+  title: string;
+  body?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  danger?: boolean;
+}
+
+/**
+ * Standart `confirm()` o'rniga chiroyli modal.
+ * Ishlatish: `const { confirm, confirmUI } = useConfirm();`
+ * so'ng `if (!(await confirm({ title: "..." }))) return;` va JSX ichida `{confirmUI}`.
+ */
+export function useConfirm() {
+  const [state, setState] = useState<(ConfirmOpts & { resolve: (v: boolean) => void }) | null>(null);
+
+  const confirm = (opts: ConfirmOpts) => new Promise<boolean>((resolve) => setState({ ...opts, resolve }));
+  const close = (v: boolean) => {
+    setState((s) => {
+      s?.resolve(v);
+      return null;
+    });
+  };
+
+  const confirmUI = state ? (
+    <Modal title={state.title} onClose={() => close(false)}>
+      {state.body && <p className="text-sm text-muted">{state.body}</p>}
+      <div className="mt-5 flex gap-2">
+        <Button variant={state.danger ? "danger" : "primary"} onClick={() => close(true)} className="flex-1">
+          {state.confirmLabel ?? "Ha"}
+        </Button>
+        <Button variant="ghost" onClick={() => close(false)} className="flex-1">
+          {state.cancelLabel ?? "Bekor qilish"}
+        </Button>
+      </div>
+    </Modal>
+  ) : null;
+
+  return { confirm, confirmUI };
 }
