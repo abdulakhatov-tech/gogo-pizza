@@ -3,7 +3,10 @@ import { connectDB } from "@/lib/db";
 import { Category, getSettings, Product } from "@/lib/models";
 import { productImage } from "@/lib/img";
 
-export const dynamic = "force-dynamic";
+// Menyu hamma mijoz uchun bir xil va kam o'zgaradi — javobni 30 soniyaga keshlaymiz.
+// Shu bilan har ochilishda bazaga urmaymiz: menyu CDN'dan tarqatiladi va minglab mijozni
+// bemalol ko'taradi. Menyu/narx/chegirma o'zgarishi eng ko'pi 30s ichida aks etadi.
+export const revalidate = 30;
 
 export async function GET() {
   await connectDB();
