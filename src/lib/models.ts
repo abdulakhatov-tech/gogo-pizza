@@ -100,6 +100,8 @@ const orderSchema = new Schema(
     history: [{ status: String, at: Date, by: String, _id: false }],
     adminMessageId: Number,
     adminChatId: Number,
+    // Mijozga boradigan bitta "holat" xabari id'si — har o'zgarishda shu xabar tahrirlanadi
+    customerMessageId: Number,
     // Qabul qilinmay turgani uchun adminlarga eslatma yuborilgan vaqt (bir marta)
     staleNotifiedAt: { type: Date, select: false },
   },

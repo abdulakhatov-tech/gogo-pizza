@@ -21,7 +21,12 @@ export function getBot() {
   const bot = new Bot(token);
 
   // Menyuni brauzerda ochadigan havola tugmasi (Mini App webview emas — keshsiz, ishonchli).
-  const openBtn = () => new InlineKeyboard().url("🍕 Menyu — buyurtma berish", `${appUrl()}/app`);
+  // Pastida esa saytning asosiy sahifasiga o'tadigan tugma.
+  const openBtn = () =>
+    new InlineKeyboard()
+      .url("🍕 Menyu — buyurtma berish", `${appUrl()}/app`)
+      .row()
+      .url("🌐 Asosiy sahifa", appUrl());
   // Eski (boshqa ilova qoldirgan) pastki tugmalar panelini tozalash uchun.
   const clearKb = { remove_keyboard: true as const };
   const isAdminChat = async (chatId: number) => chatId === (await adminChatId());

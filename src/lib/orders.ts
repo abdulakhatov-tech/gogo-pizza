@@ -258,36 +258,46 @@ function esc(s: string) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-/** Mijozga boradigan chiroyli "qabul qilindi" cheki */
-function customerReceipt(o: OrderDoc) {
-  const lines = o.items.map(
-    (i) => `• ${esc(i.name ?? "")}${i.size ? ` (${esc(i.size)})` : ""} × ${i.qty} — ${som((i.price ?? 0) * (i.qty ?? 0))}`,
-  );
-  const where = o.type === "delivery" ? "🚗 Yetkazib berish" : "🏃 Olib ketish";
-  return (
-    `✅ <b>Buyurtmangiz qabul qilindi!</b>\n` +
-    `🧾 Buyurtma <b>#${o.number}</b>\n` +
-    `\n${lines.join("\n")}` +
-    (o.deliveryFee ? `\n• Yetkazib berish — ${som(o.deliveryFee)}` : "") +
-    `\n\n💰 Jami: <b>${som(o.total ?? 0)}</b>` +
-    `\n${where}` +
-    `\n\n⏳ Operator tez orada tasdiqlaydi. Har bir bosqichda sizga xabar beramiz.`
-  );
-}
-
-async function notifyCustomerNew(o: OrderDoc) {
-  if (!o.customer?.tgId) return;
-  await tgApi().sendMessage(o.customer.tgId, customerReceipt(o), { parse_mode: "HTML" });
-}
-
-// ---------- Holatni o'zgartirish (bot tugmasi va admin panel uchun umumiy) ----------
+// ---------- Mijozga boradigan bitta "holat kartasi" ----------
+// Mijozga har holat uchun ALOHIDA xabar yuborilmaydi (chalkashib ketadi). Buning o'rniga
+// buyurtma tafsilotlari + joriy holatni ko'rsatadigan BITTA xabar yuboriladi va har
+// o'zgarishda o'sha xabar tahrirlanib boradi.
 const CUSTOMER_STATUS: Partial<Record<OrderStatus, { emoji: string; title: string; body: string }>> = {
-  accepted: { emoji: "👨‍🍳", title: "Qabul qilindi", body: "Buyurtmangiz tasdiqlandi va tayyorlanmoqda." },
+  new: { emoji: "🧾", title: "Qabul qilindi", body: "Operator buyurtmangizni tez orada tasdiqlaydi. Holat shu xabarda yangilanib boradi." },
+  accepted: { emoji: "👨‍🍳", title: "Tasdiqlandi", body: "Buyurtmangiz tasdiqlandi va tayyorlanmoqda." },
   ready: { emoji: "✅", title: "Tayyor", body: "Buyurtmangiz tayyor bo'ldi." },
   on_way: { emoji: "🚗", title: "Yo'lda", body: "Kuryer yo'lga chiqdi, tez orada yetib boradi." },
   done: { emoji: "📦", title: "Topshirildi", body: "Buyurtma topshirildi. Yoqimli ishtaha! 🍕" },
   cancelled: { emoji: "❌", title: "Bekor qilindi", body: "Afsuski, buyurtmangiz bekor qilindi." },
 };
+
+/** Mijozga boradigan yagona xabar matni — tafsilotlar + joriy holat */
+function customerCardText(o: OrderDoc, phone?: string) {
+  const info = CUSTOMER_STATUS[o.status] ?? CUSTOMER_STATUS.new!;
+  const lines = o.items.map(
+    (i) => `• ${esc(i.name ?? "")}${i.size ? ` (${esc(i.size)})` : ""} × ${i.qty} — ${som((i.price ?? 0) * (i.qty ?? 0))}`,
+  );
+  const where = o.type === "delivery" ? "🚗 Yetkazib berish" : "🏃 Olib ketish";
+  const contact = o.status === "cancelled" && phone ? `\n\n📞 Savollar bo'lsa: ${esc(phone)}` : "";
+  return (
+    `${info.emoji} <b>Buyurtma #${o.number} — ${info.title}</b>\n` +
+    `\n${lines.join("\n")}` +
+    (o.deliveryFee ? `\n• Yetkazib berish — ${som(o.deliveryFee)}` : "") +
+    `\n\n💰 Jami: <b>${som(o.total ?? 0)}</b>` +
+    `\n${where}` +
+    `\n\n${info.body}${contact}`
+  );
+}
+
+async function notifyCustomerNew(o: OrderDoc) {
+  if (!o.customer?.tgId) return;
+  try {
+    const msg = await tgApi().sendMessage(o.customer.tgId, customerCardText(o), { parse_mode: "HTML" });
+    await Order.updateOne({ _id: o._id }, { customerMessageId: msg.message_id });
+  } catch {
+    /* mijoz botni bloklagan/suhbatni o'chirgan bo'lishi mumkin — jim o'tamiz */
+  }
+}
 
 export async function updateOrderStatus(orderId: string, status: OrderStatus, by: string) {
   await connectDB();
@@ -314,12 +324,25 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus, by
       }),
     );
   }
-  const info = CUSTOMER_STATUS[status];
-  if (info && updated.customer?.tgId) {
+  // Mijozga: alohida xabar o'rniga mavjud "holat kartasi"ni tahrirlaymiz (chalkashmasin).
+  // Xabar topilmasa yoki tahrir bo'lmasa (o'chirilgan/eski), yangi xabar yuboriladi.
+  if (CUSTOMER_STATUS[status] && updated.customer?.tgId) {
     const settings = await getSettings();
-    const extra = status === "cancelled" ? `\n\n📞 Savollar bo'lsa: ${esc(settings.phone)}` : "";
-    const text = `${info.emoji} <b>Buyurtma #${updated.number} — ${info.title}</b>\n\n${info.body}${extra}`;
-    tasks.push(api.sendMessage(updated.customer.tgId, text, { parse_mode: "HTML" }));
+    const chatId = updated.customer.tgId;
+    const text = customerCardText(updated, settings.phone);
+    const sendAndStore = async () => {
+      try {
+        const m = await api.sendMessage(chatId, text, { parse_mode: "HTML" });
+        await Order.updateOne({ _id: updated._id }, { customerMessageId: m.message_id });
+      } catch {
+        /* mijoz botni bloklagan bo'lishi mumkin */
+      }
+    };
+    if (updated.customerMessageId) {
+      tasks.push(api.editMessageText(chatId, updated.customerMessageId, text, { parse_mode: "HTML" }).then(() => {}, sendAndStore));
+    } else {
+      tasks.push(sendAndStore());
+    }
   }
   await Promise.allSettled(tasks);
   return updated;
@@ -327,7 +350,7 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus, by
 
 // ---------- Qabul qilinmagan buyurtmalar uchun eslatma ----------
 /** Shuncha daqiqa "new" holatda tursa, adminlarga eslatma yuboriladi */
-export const STALE_REMIND_MINUTES = 7;
+export const STALE_REMIND_MINUTES = 3;
 /** Bundan eski "new" buyurtmalar (tashlab ketilgan/test) eslatilmaydi */
 const STALE_MAX_AGE_MINUTES = 180;
 
