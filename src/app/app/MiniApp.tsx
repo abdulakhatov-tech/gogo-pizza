@@ -5,20 +5,16 @@ import Link from "next/link";
 import SiteFooter from "@/components/SiteFooter";
 import { getTg, TgWebApp } from "@/lib/telegram-webapp";
 import { discountedPrice, som, STATUS_LABEL } from "@/lib/format";
+import {
+  getMenu, getMyOrders, createOrder, trackOrders,
+  type Shop, type Category, type Product, type OrderSummary,
+} from "@/lib/api-client";
 
 // ---------- Tiplar ----------
-interface Size { label: string; price: number }
-interface Product { id: string; name: string; description: string; image: string | null; discountPercent: number; sizes: Size[] }
-interface CategoryT { id: string; name: string; emoji: string; products: Product[] }
-interface Shop {
-  name: string; slogan: string; phone: string; address: string; workHours: string;
-  deliveryFee: number; minOrder: number; isOpen: boolean; botUsername: string | null; instagram: string | null;
-}
+// Spec'dan generatsiya qilingan tiplar (`npm run gen:api`) — API bilan doim sinxron.
+type CategoryT = Category;
+type MyOrder = OrderSummary;
 interface CartLine { productId: string; sizeIndex: number; qty: number }
-interface MyOrder {
-  id: string; number: number; status: string; total: number; type: string; createdAt: string;
-  items: { name: string; size: string; qty: number }[];
-}
 type View = "menu" | "cart" | "checkout" | "done" | "orders";
 type Payment = "cash" | "click" | "card";
 
@@ -96,8 +92,7 @@ export default function MiniApp() {
     }
     setCart(loadCart());
 
-    fetch("/api/menu")
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
+    getMenu()
       .then((d) => {
         setShop(d.shop);
         setCategories(d.categories);
@@ -105,15 +100,14 @@ export default function MiniApp() {
       .catch(() => setLoadError("Menyuni yuklab bo'lmadi. Internetni tekshirib, qayta oching."));
 
     if (t) {
-      fetch("/api/orders/mine", { headers: { "x-telegram-init-data": t.initData } })
-        .then((r) => (r.ok ? r.json() : null))
+      getMyOrders(t.initData)
         .then((d) => {
-          if (d?.profile) {
+          if (d.profile) {
             if (d.profile.name) setName(d.profile.name);
             if (d.profile.phone) setPhone(d.profile.phone);
             if (d.profile.address) setAddress(d.profile.address);
           }
-          if (d?.orders) setMyOrders(d.orders);
+          if (d.orders) setMyOrders(d.orders);
         })
         .catch(() => {});
     } else {
@@ -263,19 +257,16 @@ export default function MiniApp() {
     setSubmitting(true);
     tg?.MainButton.showProgress();
     try {
-      const res = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "content-type": "application/json", ...(tg ? { "x-telegram-init-data": tg.initData } : {}) },
-        body: JSON.stringify({
+      const data = await createOrder(
+        {
           items: lines.map((l) => ({ productId: l.productId, sizeIndex: l.sizeIndex, qty: l.qty })),
           name, phone, type, payment,
           address: type === "delivery" ? address : undefined,
           location: type === "delivery" && geo ? geo : undefined,
           comment: comment || undefined,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Xatolik");
+        },
+        tg?.initData,
+      );
       tg?.HapticFeedback?.notificationOccurred("success");
       setPlaced({ id: data.id, number: data.number, total: data.total, token: data.token });
       if (!tg && data.token) {
@@ -299,19 +290,15 @@ export default function MiniApp() {
   }, [tg, name, phone, type, address, geo, comment, payment, lines, belowMin, shop]);
 
   const loadMyOrders = useCallback(async () => {
-    if (tg) {
-      const r = await fetch("/api/orders/mine", { headers: { "x-telegram-init-data": tg.initData } });
-      if (r.ok) setMyOrders((await r.json()).orders);
-    } else {
-      const refs = loadWebOrders();
-      if (refs.length === 0) { setMyOrders([]); return; }
-      const r = await fetch("/api/orders/track", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ orders: refs }),
-      });
-      if (r.ok) setMyOrders((await r.json()).orders);
-    }
+    try {
+      if (tg) {
+        setMyOrders((await getMyOrders(tg.initData)).orders);
+      } else {
+        const refs = loadWebOrders();
+        if (refs.length === 0) { setMyOrders([]); return; }
+        setMyOrders((await trackOrders({ orders: refs })).orders);
+      }
+    } catch { /* tarmoq xatosi — ro'yxat o'zgarmaydi */ }
   }, [tg]);
 
   // ---------- Telegram MainButton / BackButton ----------

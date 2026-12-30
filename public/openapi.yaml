@@ -183,6 +183,8 @@ components:
         botUsername:
           type: [string, "null"]
           example: "gogopizza_bot"
+      required:
+        [name, slogan, phone, address, workHours, deliveryFee, minOrder, isOpen, instagram, botUsername]
 
     Size:
       type: object
@@ -204,7 +206,7 @@ components:
         sizes:
           type: array
           items: { $ref: "#/components/schemas/Size" }
-      required: [id, name, sizes]
+      required: [id, name, description, image, discountPercent, sizes]
 
     Category:
       type: object
@@ -215,12 +217,16 @@ components:
         products:
           type: array
           items: { $ref: "#/components/schemas/Product" }
-      required: [id, name, products]
+      required: [id, name, emoji, products]
 
     MenuResponse:
       type: object
       properties:
-        shop: { $ref: "#/components/schemas/Shop" }
+        shop:
+          # DB mavjud bo'lmaganda (degraded holat) null qaytishi mumkin.
+          anyOf:
+            - $ref: "#/components/schemas/Shop"
+            - type: "null"
         categories:
           type: array
           items: { $ref: "#/components/schemas/Category" }
@@ -292,6 +298,7 @@ components:
         name: { type: string, example: "Pepperoni" }
         size: { type: string, example: "30 sm" }
         qty: { type: integer, example: 2 }
+      required: [name, size, qty]
 
     OrderSummary:
       type: object
@@ -305,6 +312,7 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/OrderItemSummary" }
+      required: [id, number, status, total, type, createdAt, items]
 
     Profile:
       type: [object, "null"]
