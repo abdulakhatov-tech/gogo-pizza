@@ -8,6 +8,7 @@ import {
 } from "./models";
 import { discountedPrice, formatTime, nextStatuses, PAYMENT_LABEL, som, STATUS_LABEL } from "./format";
 import type { TgUser } from "./telegram-auth";
+import { notifyMessage } from "./notifications-client";
 
 let _api: Api | null = null;
 export function tgApi() {
@@ -142,6 +143,13 @@ export async function createOrder(user: TgUser | null, input: OrderInput, meta: 
   const obj = order.toObject() as OrderDoc;
   const tasks: Promise<unknown>[] = [notifyAdminNew(obj)];
   if (obj.customer?.tgId) tasks.push(notifyCustomerNew(obj));
+  // Notifications mikroservisi ulangan bo'lsa (NOTIFICATIONS_URL), adminlarga
+  // qo'shimcha oddiy xabarni o'sha servis orqali yuboramiz. Production'da
+  // (Vercel, flag yo'q) bu o'tkazib yuboriladi — mavjud oqim o'zgarmaydi.
+  if (process.env.NOTIFICATIONS_URL) {
+    const chat = await adminChatId();
+    if (chat) tasks.push(notifyMessage({ chatId: chat, text: `🆕 Yangi buyurtma #${obj.number} — ${som(obj.total ?? 0)}` }));
+  }
   await Promise.allSettled(tasks);
   return { order, accessToken };
 }

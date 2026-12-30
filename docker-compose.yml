@@ -36,8 +36,13 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:-dev-secret-change-me}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin}
       NODE_ENV: production
+      # Notifications mikroservisiga ulanish (shu compose ichida). Belgilanmasa,
+      # ilova xabarlarni o'zi (to'g'ridan-to'g'ri) yuboradi — production'dagidek.
+      NOTIFICATIONS_URL: http://notifications:4000
     depends_on:
       mongo:
+        condition: service_healthy
+      notifications:
         condition: service_healthy
     healthcheck:
       test:
@@ -49,6 +54,30 @@ services:
       timeout: 5s
       retries: 3
       start_period: 20s
+
+  # NestJS notifications mikroservisi — Telegram xabarlari uchun alohida servis.
+  notifications:
+    build:
+      context: ./services/notifications
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    # Faqat compose tarmog'i ichida; host'ga ochish kerak bo'lsa (Swagger /docs):
+    # ports:
+    #   - "4000:4000"
+    environment:
+      BOT_TOKEN: ${BOT_TOKEN:-}
+      PORT: 4000
+      NODE_ENV: production
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
 
 volumes:
   mongo-data:

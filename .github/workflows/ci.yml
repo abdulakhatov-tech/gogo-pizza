@@ -43,10 +43,37 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: "1"
 
-  # ---- Docker image: PR'da faqat quriladi, main'da GHCR'ga yuklanadi ----
-  docker:
-    needs: check
+  # ---- Notifications mikroservisi: build + test ----
+  notifications:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/notifications
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: O'rnatish
+        run: npm install
+      - name: Test
+        run: npm test
+      - name: Build
+        run: npm run build
+
+  # ---- Docker image'lar: PR'da quriladi, main'da GHCR'ga yuklanadi ----
+  docker:
+    needs: [check, notifications]
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - name: app
+            context: .
+            image: ghcr.io/${{ github.repository }}
+          - name: notifications
+            context: ./services/notifications
+            image: ghcr.io/${{ github.repository }}/notifications
     steps:
       - uses: actions/checkout@v4
 
@@ -64,7 +91,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository }}
+          images: ${{ matrix.image }}
           tags: |
             type=ref,event=branch
             type=ref,event=pr
@@ -73,7 +100,7 @@ jobs:
       - name: Build (va main'da push)
         uses: docker/build-push-action@v6
         with:
-          context: .
+          context: ${{ matrix.context }}
           push: ${{ github.ref == 'refs/heads/main' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

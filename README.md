@@ -182,6 +182,31 @@ Boilerplate, CRUD va test qoralamalari AI bilan tez yozildi; arxitektura
 qarorlari, promptdagi cheklovlar va serverdagi tekshiruv mantig'i qo'lda ishlab
 chiqildi va review qilindi.
 
+## Notifications mikroservisi (NestJS)
+
+Telegram xabarlarini yuboradigan **alohida servis**:
+[`services/notifications`](services/notifications). Arxitektura (component
+diagram, qarorlar, trade-off'lar): [`docs/architecture-notifications.md`](docs/architecture-notifications.md).
+
+- **Stack:** NestJS + Swagger + class-validator, grammY.
+- **Endpoint'lar:** `POST /notifications/message`, `POST /notifications/order-status`, `GET /health`.
+- **Swagger:** servis ishga tushgach `/docs`.
+- **Demo rejim:** `BOT_TOKEN` bo'lmasa xabar yuborilmaydi, logga yoziladi.
+
+Asosiy ilova servisga `NOTIFICATIONS_URL` orqali ulanadi (best-effort). Flag
+belgilanmasa — ilova xabarlarni o'zi yuboradi (production holati, Vercel). Butun
+tizim bitta buyruqda (app + mongo + notifications):
+
+```bash
+docker compose up --build
+```
+
+Servisni alohida ishlatish va test:
+
+```bash
+cd services/notifications && npm install && npm test && npm run build && npm start
+```
+
 ## Keyingi qadamlar
 
 - [ ] Click/Payme orqali onlayn to'lov
