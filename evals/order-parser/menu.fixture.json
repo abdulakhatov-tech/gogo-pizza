@@ -1,0 +1,40 @@
+{
+  "items": [
+    {
+      "id": "p_pepperoni",
+      "name": "Pepperoni",
+      "sizes": [
+        { "label": "25 sm", "price": 35000 },
+        { "label": "30 sm", "price": 45000 },
+        { "label": "35 sm", "price": 55000 }
+      ]
+    },
+    {
+      "id": "p_margarita",
+      "name": "Margarita",
+      "sizes": [
+        { "label": "25 sm", "price": 30000 },
+        { "label": "30 sm", "price": 40000 },
+        { "label": "35 sm", "price": 50000 }
+      ]
+    },
+    {
+      "id": "p_cheeseburger",
+      "name": "Cheeseburger",
+      "sizes": [{ "label": "", "price": 25000 }]
+    },
+    {
+      "id": "p_cola",
+      "name": "Coca-Cola",
+      "sizes": [
+        { "label": "0.5 L", "price": 8000 },
+        { "label": "1 L", "price": 12000 }
+      ]
+    },
+    {
+      "id": "p_lavash",
+      "name": "Lavash",
+      "sizes": [{ "label": "", "price": 28000 }]
+    }
+  ]
+}

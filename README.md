@@ -144,6 +144,44 @@ chiqishi asosida minimal va root bo'lmagan foydalanuvchi ostida ishlaydi;
 > Eslatma: production hamon Vercel'da. `output: "standalone"` Vercel deploy'iga
 > ta'sir qilmaydi — faqat Docker uchun kerak.
 
+## AI buyurtma yordamchisi
+
+Erkin matnni ("2 ta katta pepperoni, Zafarobodga yetkazib ber") menyuga mos
+**buyurtma qoralamasiga** aylantiradi. Qoralama faqat ko'rsatiladi — buyurtma
+mijoz tasdiqlagach (`POST /api/orders`) yaratiladi.
+
+- **Endpoint:** `POST /api/ai/order` → `{ text }` → `{ draft }`
+- **Model:** `claude-haiku-5-5` (standart, arzon) — `AI_MODEL` bilan o'zgartiriladi.
+- **Kalit:** `ANTHROPIC_API_KEY`. Bo'sh bo'lsa endpoint 503 qaytaradi, qolgan
+  tizim ishlayveradi.
+
+Dizayn (AI Native):
+
+- **Strukturaviy prompt** — rol + qat'iy cheklovlar + misollar
+  ([`src/lib/ai/order-parser.ts`](src/lib/ai/order-parser.ts)).
+- **Tool/JSON chiqish** — model erkin matn emas, qat'iy sxema qaytaradi.
+- **Serverda qayta tekshirish** — model tanlagan har bir mahsulot menyuga qarab
+  tasdiqlanadi; narx serverda hisoblanadi, modelga ishonilmaydi.
+
+### Eval (baholangan test to'plami)
+
+13 ta test case, 4 mezon bo'yicha avtomatik ball (items 0.6 · type 0.2 ·
+address 0.1 · unmatched 0.1), case ≥ 0.8 bo'lsa "o'tdi":
+
+```bash
+ANTHROPIC_API_KEY=sk-... npm run eval:ai
+```
+
+Case'lar: [`evals/order-parser/cases.json`](evals/order-parser/cases.json),
+menyu fixture: [`evals/order-parser/menu.fixture.json`](evals/order-parser/menu.fixture.json),
+runner: [`scripts/eval-order-parser.ts`](scripts/eval-order-parser.ts).
+
+### Ishlab chiqishda AI'dan qanday foydalanildi
+
+Boilerplate, CRUD va test qoralamalari AI bilan tez yozildi; arxitektura
+qarorlari, promptdagi cheklovlar va serverdagi tekshiruv mantig'i qo'lda ishlab
+chiqildi va review qilindi.
+
 ## Keyingi qadamlar
 
 - [ ] Click/Payme orqali onlayn to'lov

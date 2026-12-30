@@ -1,0 +1,144 @@
+[
+  {
+    "name": "katta + yetkazish + manzil",
+    "text": "2 ta katta pepperoni, Zafarobodga yetkazib bering",
+    "expect": {
+      "items": [{ "name": "Pepperoni", "size": "35 sm", "qty": 2 }],
+      "type": "delivery",
+      "address": true,
+      "unmatched": false
+    }
+  },
+  {
+    "name": "olib ketish, o'lcham noaniq",
+    "text": "bitta margarita o'zim olib ketaman",
+    "expect": {
+      "items": [{ "name": "Margarita", "size": null, "qty": 1 }],
+      "type": "pickup",
+      "address": false,
+      "unmatched": false
+    }
+  },
+  {
+    "name": "ichimlik, litr o'lchami",
+    "text": "3 ta kola 1 litrlik",
+    "expect": {
+      "items": [{ "name": "Coca-Cola", "size": "1 L", "qty": 3 }],
+      "type": null,
+      "address": false,
+      "unmatched": false
+    }
+  },
+  {
+    "name": "ikki mahsulot + o'rta/kichik + dostavka",
+    "text": "o'rta pepperoni va kichik margarita, dostavka",
+    "expect": {
+      "items": [
+        { "name": "Pepperoni", "size": "30 sm", "qty": 1 },
+        { "name": "Margarita", "size": "25 sm", "qty": 1 }
+      ],
+      "type": "delivery",
+      "address": false,
+      "unmatched": false
+    }
+  },
+  {
+    "name": "o'lchamsiz mahsulot",
+    "text": "cheeseburger 2 dona",
+    "expect": {
+      "items": [{ "name": "Cheeseburger", "size": "", "qty": 2 }],
+      "type": null,
+      "address": false,
+      "unmatched": false
+    }
+  },
+  {
+    "name": "menyuda yo'q narsa",
+    "text": "menga sushi bering",
+    "expect": {
+      "items": [],
+      "type": null,
+      "address": false,
+      "unmatched": true
+    }
+  },
+  {
+    "name": "ikki o'lchamsiz/noaniq + olib ketish",
+    "text": "lavash va kola, olib ketaman",
+    "expect": {
+      "items": [
+        { "name": "Lavash", "size": "", "qty": 1 },
+        { "name": "Coca-Cola", "size": null, "qty": 1 }
+      ],
+      "type": "pickup",
+      "address": false,
+      "unmatched": false
+    }
+  },
+  {
+    "name": "ko'p miqdor + kichik",
+    "text": "5 ta kichik pepperoni",
+    "expect": {
+      "items": [{ "name": "Pepperoni", "size": "25 sm", "qty": 5 }],
+      "type": null,
+      "address": false,
+      "unmatched": false
+    }
+  },
+  {
+    "name": "aralash: 2 mahsulot + o'lcham + manzil",
+    "text": "ikkita margarita katta, bitta kola yarim litr, uyimga yetkaz",
+    "expect": {
+      "items": [
+        { "name": "Margarita", "size": "35 sm", "qty": 2 },
+        { "name": "Coca-Cola", "size": "0.5 L", "qty": 1 }
+      ],
+      "type": "delivery",
+      "address": true,
+      "unmatched": false
+    }
+  },
+  {
+    "name": "soni aytilmagan → 1",
+    "text": "pepperoni pitsa",
+    "expect": {
+      "items": [{ "name": "Pepperoni", "size": null, "qty": 1 }],
+      "type": null,
+      "address": false,
+      "unmatched": false
+    }
+  },
+  {
+    "name": "katta miqdor + ikkinchi mahsulot",
+    "text": "10 dona cheeseburger va 2 ta pepperoni o'rta",
+    "expect": {
+      "items": [
+        { "name": "Cheeseburger", "size": "", "qty": 10 },
+        { "name": "Pepperoni", "size": "30 sm", "qty": 2 }
+      ],
+      "type": null,
+      "address": false,
+      "unmatched": false
+    }
+  },
+  {
+    "name": "salomlashish, buyurtma yo'q",
+    "text": "salom, narxlar qancha?",
+    "expect": {
+      "items": [],
+      "type": null,
+      "address": false,
+      "unmatched": false
+    }
+  },
+  {
+    "name": "mavjud mahsulot + menyuda yo'q qo'shimcha",
+    "text": "katta pepperoni 2 ta, ananas bilan",
+    "expect": {
+      "items": [{ "name": "Pepperoni", "size": "35 sm", "qty": 2 }],
+      "type": null,
+      "address": false,
+      "unmatched": false
+    }
+  }
+]

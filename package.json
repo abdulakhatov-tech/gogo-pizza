@@ -9,9 +9,11 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "gen:api": "openapi-typescript public/openapi.yaml -o src/lib/api-types.ts",
+    "eval:ai": "tsx scripts/eval-order-parser.ts",
     "bot:dev": "tsx scripts/bot-polling.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "grammy": "^1.48.0",
     "jose": "^6.2.19",
     "mongoose": "^9.13.2",
