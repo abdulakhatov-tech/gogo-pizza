@@ -12,7 +12,14 @@ const matches = (pathname: string, list: string[]) =>
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  if (pathname === "/admin/login" || pathname === "/api/admin/login") return NextResponse.next();
+  // Login va OAuth oqimi cookie'dan oldin ishlashi kerak — himoyadan ozod
+  if (
+    pathname === "/admin/login" ||
+    pathname === "/api/admin/login" ||
+    pathname.startsWith("/api/admin/oauth/")
+  ) {
+    return NextResponse.next();
+  }
 
   const role = await verifyAdminToken(req.cookies.get(ADMIN_COOKIE)?.value);
   const isApi = pathname.startsWith("/api/");

@@ -207,6 +207,29 @@ Servisni alohida ishlatish va test:
 cd services/notifications && npm install && npm test && npm run build && npm start
 ```
 
+## Admin login — Microsoft Entra ID (OAuth 2.0 / PKCE)
+
+Admin panelга parol bilan kirishdan tashqari **"Microsoft bilan kirish"** (ixtiyoriy).
+Authorization Code + PKCE **qo'lda** amalga oshirilgan; `id_token` Entra JWKS bilan
+tekshiriladi, rol/guruh da'volari ichki rolga (admin/superadmin/owner) map qilinadi.
+
+Oqim ([`src/lib/entra.ts`](src/lib/entra.ts)):
+
+1. `GET /api/admin/oauth/login` → PKCE (verifier+challenge), `state`, `nonce` yaratadi
+   (qisqa muddatli cookie'ga yozadi), Entra authorize sahifasiga yo'naltiradi.
+2. Entra `code` bilan `GET /api/admin/oauth/callback`'ga qaytaradi.
+3. `state` tekshiriladi → `code` token'ga almashtiriladi (PKCE verifier bilan) →
+   `id_token` JWKS/iss/aud/nonce bo'yicha tekshiriladi → rol aniqlanadi → mavjud
+   admin cookie (JWT) beriladi.
+
+Sozlash: `.env`'da `AZURE_AD_TENANT_ID`, `AZURE_AD_CLIENT_ID` (va "web" ilova uchun
+`AZURE_AD_CLIENT_SECRET`). Azure App registration'da redirect URI:
+`https://<sayt>/api/admin/oauth/callback`. Sozlanmagan bo'lsa, tugma ko'rinmaydi va
+faqat parol bilan kirish ishlaydi.
+
+Entra app rollari ("admin"/"superadmin"/"owner") `roles` da'vosi orqali keladi;
+topilmasa `AZURE_AD_DEFAULT_ROLE` ishlatiladi.
+
 ## Keyingi qadamlar
 
 - [ ] Click/Payme orqali onlayn to'lov
