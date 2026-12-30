@@ -104,6 +104,46 @@ src/
   middleware.ts       Admin himoyasi
 ```
 
+## API hujjati (OpenAPI)
+
+Public API spec: [`public/openapi.yaml`](public/openapi.yaml) (OpenAPI 3.1).
+Ishga tushgach interaktiv hujjat: **http://localhost:3000/api-docs** (Swagger UI).
+
+Qamrab olingan endpoint'lar:
+
+| Metod | Yo'l | Tavsif |
+|---|---|---|
+| `GET`  | `/api/menu`         | Menyu va do'kon ma'lumotlari |
+| `POST` | `/api/orders`       | Buyurtma berish |
+| `GET`  | `/api/orders/mine`  | Mening buyurtmalarim (Telegram) |
+| `POST` | `/api/orders/track` | Holatni kuzatish (saytdan, token bilan) |
+
+Spec'dan TypeScript client generatsiya qilish (masalan):
+
+```bash
+npx openapi-typescript public/openapi.yaml -o src/lib/api-types.ts
+```
+
+## Docker bilan lokal ishga tushirish
+
+Ilova + MongoDB bitta buyruqda (Atlas shart emas):
+
+```bash
+docker compose up --build
+```
+
+- Sayt: http://localhost:3000 · API hujjati: http://localhost:3000/api-docs
+- Ma'lumot `mongo-data` volume'da saqlanadi. To'xtatish: `docker compose down`
+  (ma'lumotni ham o'chirish: `docker compose down -v`).
+- Bot/Telegram kerak bo'lsa, `.env`'da `BOT_TOKEN` va boshqalarni bering.
+
+`Dockerfile` — ko'p bosqichli (deps → build → run), Next.js `standalone`
+chiqishi asosida minimal va root bo'lmagan foydalanuvchi ostida ishlaydi;
+`HEALTHCHECK` menyu API orqali konteyner sog'lig'ini tekshiradi.
+
+> Eslatma: production hamon Vercel'da. `output: "standalone"` Vercel deploy'iga
+> ta'sir qilmaydi — faqat Docker uchun kerak.
+
 ## Keyingi qadamlar
 
 - [ ] Click/Payme orqali onlayn to'lov

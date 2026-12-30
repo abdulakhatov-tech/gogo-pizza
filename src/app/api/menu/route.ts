@@ -9,12 +9,22 @@ import { productImage } from "@/lib/img";
 export const revalidate = 30;
 
 export async function GET() {
-  await connectDB();
-  const [settings, categories, products] = await Promise.all([
-    getSettings(),
-    Category.find({ active: true }).sort({ sort: 1, createdAt: 1 }).lean(),
-    Product.find({ available: true }).sort({ sort: 1, createdAt: 1 }).lean(),
-  ]);
+  let settings, categories, products;
+  try {
+    await connectDB();
+    [settings, categories, products] = await Promise.all([
+      getSettings(),
+      Category.find({ active: true }).sort({ sort: 1, createdAt: 1 }).lean(),
+      Product.find({ available: true }).sort({ sort: 1, createdAt: 1 }).lean(),
+    ]);
+  } catch {
+    // DB yo'q (masalan, Docker build paytida oldindan render) — bo'sh menyu qaytaramiz.
+    // ISR 30s ichida (yoki birinchi so'rovda) DB bilan qayta render qiladi.
+    return NextResponse.json(
+      { shop: null, categories: [] },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
   return NextResponse.json({
     shop: {
       name: settings.shopName,
