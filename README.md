@@ -230,6 +230,16 @@ faqat parol bilan kirish ishlaydi.
 Entra app rollari ("admin"/"superadmin"/"owner") `roles` da'vosi orqali keladi;
 topilmasa `AZURE_AD_DEFAULT_ROLE` ishlatiladi.
 
+## Cloud deploy — Azure Container Apps
+
+Ilovani Azure Container Apps'ga joylash (IaC + CI/CD): Bicep
+[`infra/azure/main.bicep`](infra/azure/main.bicep), qo'lda deploy skripti
+[`infra/azure/deploy.sh`](infra/azure/deploy.sh), GitHub Actions
+`.github/workflows/deploy-azure.yml`. To'liq yo'riqnoma (build, deploy, **log**,
+**rollback**, xarajat): [`docs/deploy-azure.md`](docs/deploy-azure.md).
+
+> Production hamon Vercel'da — bu o'rganish/demo deploy'i.
+
 ## Keyingi qadamlar
 
 - [ ] Click/Payme orqali onlayn to'lov

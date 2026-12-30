@@ -1,0 +1,64 @@
+name: Deploy to Azure
+
+# Qo'lda ishga tushiriladi (Actions > Deploy to Azure > Run workflow).
+# Kerakli GitHub secrets:
+#   AZURE_CREDENTIALS   — service principal JSON (az ad sp create-for-rbac --sdk-auth)
+#   GHCR_PAT            — read:packages huquqli PAT (Container App image tortishi uchun)
+#   MONGODB_URI, SESSION_SECRET, BOT_TOKEN, ADMIN_PASSWORD
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: "Deploy qilinadigan image"
+        required: true
+        default: "ghcr.io/OWNER/REPO:latest"
+      resourceGroup:
+        description: "Resurs guruhi"
+        required: true
+        default: "gogo-pizza-rg"
+      location:
+        description: "Joylashuv"
+        required: true
+        default: "westeurope"
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Azure login
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Provayderlarni ro'yxatdan o'tkazish
+        run: |
+          az provider register --namespace Microsoft.App --wait
+          az provider register --namespace Microsoft.OperationalInsights --wait
+
+      - name: Resurs guruhi
+        run: az group create --name "${{ inputs.resourceGroup }}" --location "${{ inputs.location }}" --output none
+
+      - name: Deploy (Bicep)
+        id: deploy
+        run: |
+          URL=$(az deployment group create \
+            --resource-group "${{ inputs.resourceGroup }}" \
+            --template-file infra/azure/main.bicep \
+            --parameters \
+              containerImage="${{ inputs.image }}" \
+              registryUsername="${{ github.actor }}" \
+              registryPassword="${{ secrets.GHCR_PAT }}" \
+              mongoUri="${{ secrets.MONGODB_URI }}" \
+              sessionSecret="${{ secrets.SESSION_SECRET }}" \
+              botToken="${{ secrets.BOT_TOKEN }}" \
+              adminPassword="${{ secrets.ADMIN_PASSWORD }}" \
+            --query properties.outputs.appUrl.value -o tsv)
+          echo "Ilova manzili: $URL"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "### ✅ Deploy tayyor: $URL" >> "$GITHUB_STEP_SUMMARY"
