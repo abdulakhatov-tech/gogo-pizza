@@ -240,6 +240,12 @@ Ilovani Azure Container Apps'ga joylash (IaC + CI/CD): Bicep
 
 > Production hamon Vercel'da — bu o'rganish/demo deploy'i.
 
+## Cloud deploy — AWS ECS Fargate
+
+Xuddi shu image'ni AWS'da: CloudFormation [`infra/aws/ecs.yaml`](infra/aws/ecs.yaml)
+(ALB + ECS service + task + CloudWatch), GitHub Actions `.github/workflows/deploy-aws.yml`.
+To'liq yo'riqnoma: [`docs/deploy-aws.md`](docs/deploy-aws.md).
+
 ## Keyingi qadamlar
 
 - [ ] Click/Payme orqali onlayn to'lov

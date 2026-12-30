@@ -1,0 +1,79 @@
+name: Deploy to AWS (ECS Fargate)
+
+# Qo'lda ishga tushiriladi. ECR'ga image push qiladi va CloudFormation stack'ni
+# yangilaydi (ECS service yangi image bilan rolling-update bo'ladi).
+#
+# Kerakli GitHub secrets:
+#   AWS_ROLE_ARN   — OIDC orqali assume qilinadigan rol (CloudFormation+ECR+ECS huquqlari)
+#   AWS_VPC_ID     — mavjud VPC id
+#   AWS_SUBNET_IDS — ommaviy subnetlar, vergul bilan: subnet-aaa,subnet-bbb
+on:
+  workflow_dispatch:
+    inputs:
+      imageTag:
+        description: "Image tegi"
+        required: true
+        default: "latest"
+      region:
+        description: "AWS region"
+        required: true
+        default: "eu-central-1"
+      stackName:
+        description: "CloudFormation stack nomi"
+        required: true
+        default: "gogo-pizza"
+
+permissions:
+  id-token: write # OIDC
+  contents: read
+
+env:
+  ECR_REPO: gogo-pizza
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: AWS kredensiallari (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ inputs.region }}
+
+      - name: ECR login
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: ECR repo (bo'lmasa yaratish)
+        run: |
+          aws ecr describe-repositories --repository-names "$ECR_REPO" \
+            || aws ecr create-repository --repository-name "$ECR_REPO"
+
+      - name: Image build + push (ECR)
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          IMAGE="$REGISTRY/$ECR_REPO:${{ inputs.imageTag }}"
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+
+      - name: CloudFormation deploy
+        run: |
+          aws cloudformation deploy \
+            --stack-name "${{ inputs.stackName }}" \
+            --template-file infra/aws/ecs.yaml \
+            --capabilities CAPABILITY_IAM \
+            --parameter-overrides \
+              ImageUri="$IMAGE" \
+              VpcId="${{ secrets.AWS_VPC_ID }}" \
+              SubnetIds="${{ secrets.AWS_SUBNET_IDS }}"
+
+      - name: Ilova manzili
+        run: |
+          URL=$(aws cloudformation describe-stacks --stack-name "${{ inputs.stackName }}" \
+            --query "Stacks[0].Outputs[?OutputKey=='AppUrl'].OutputValue" --output text)
+          echo "### ✅ Deploy tayyor: $URL" >> "$GITHUB_STEP_SUMMARY"
