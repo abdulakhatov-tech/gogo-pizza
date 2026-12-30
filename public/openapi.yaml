@@ -1,0 +1,356 @@
+openapi: 3.1.0
+
+info:
+  title: GoGo Pizza — Public API
+  version: 1.0.0
+  description: |
+    GoGo Pizza buyurtma tizimining **mijozga ochiq** API'si.
+    Menyuni olish, buyurtma berish va holatni kuzatish uchun ishlatiladi.
+
+    Admin API (`/api/admin/*`), bot webhook (`/api/bot`) va cron (`/api/cron/*`)
+    bu spec'ga kiritilmagan — ular ichki/himoyalangan endpoint'lar.
+
+    ## Autentifikatsiya
+    - **Telegram Mini App**: har so'rovda `X-Telegram-Init-Data` sarlavhasi
+      yuboriladi. Server Telegram imzosini (initData) tekshiradi.
+    - **Saytdan (Telegramsiz)**: buyurtma anonim beriladi; javobda qaytgan maxfiy
+      `token` bilan keyinchalik holat kuzatiladi (`POST /orders/track`).
+  contact:
+    name: GoGo Pizza Zafarobod
+
+servers:
+  - url: http://localhost:3000/api
+    description: Lokal ishlab chiqish (Docker Compose)
+  - url: https://gogo-pizza-beta.vercel.app/api
+    description: Production (Vercel)
+
+tags:
+  - name: Menu
+    description: Menyu va do'kon ma'lumotlari
+  - name: Orders
+    description: Buyurtma berish va kuzatish
+
+paths:
+  /menu:
+    get:
+      tags: [Menu]
+      summary: Menyuni olish
+      description: |
+        Faol bo'limlar va mavjud mahsulotlarni qaytaradi. Javob 30 soniyaga
+        keshlanadi (ISR) — minglab mijozni ko'tarish uchun CDN'dan tarqatiladi.
+      operationId: getMenu
+      responses:
+        "200":
+          description: Menyu va do'kon ma'lumotlari
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MenuResponse"
+
+  /orders:
+    post:
+      tags: [Orders]
+      summary: Buyurtma berish
+      description: |
+        Yangi buyurtma yaratadi. **Narx serverda bazadan hisoblanadi** — mijoz
+        yuborgan narxga ishonilmaydi. Telegram sessiyasi yuborilgan, lekin imzo
+        yaroqsiz bo'lsa `401` qaytadi.
+      operationId: createOrder
+      parameters:
+        - $ref: "#/components/parameters/TelegramInitData"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOrderRequest"
+      responses:
+        "200":
+          description: Buyurtma yaratildi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateOrderResponse"
+        "400":
+          description: Ma'lumotlar noto'g'ri yoki do'kon yopiq
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Telegram sessiyasi eskirgan (imzo yaroqsiz)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Serverda xatolik
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /orders/mine:
+    get:
+      tags: [Orders]
+      summary: Mening buyurtmalarim (Telegram)
+      description: |
+        Telegram mijozining so'nggi 10 ta buyurtmasi va saqlangan profili
+        (formani oldindan to'ldirish uchun). Faqat yaroqli Telegram imzosi bilan.
+      operationId: getMyOrders
+      parameters:
+        - $ref: "#/components/parameters/TelegramInitData"
+      responses:
+        "200":
+          description: Profil va buyurtmalar ro'yxati
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyOrdersResponse"
+        "401":
+          description: Telegram imzosi yo'q yoki yaroqsiz
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /orders/track:
+    post:
+      tags: [Orders]
+      summary: Buyurtma holatini kuzatish (saytdan)
+      description: |
+        Telegramsiz berilgan buyurtmalar holatini kuzatish. Har bir buyurtma
+        uchun `id` va maxfiy `token` juftligi yuboriladi (token = sir).
+      operationId: trackOrders
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrackOrdersRequest"
+      responses:
+        "200":
+          description: Mos buyurtmalar (topilmasa bo'sh ro'yxat)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrackOrdersResponse"
+
+components:
+  parameters:
+    TelegramInitData:
+      name: X-Telegram-Init-Data
+      in: header
+      required: false
+      description: Telegram Mini App initData (imzolangan sessiya qatori).
+      schema:
+        type: string
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          example: "Ma'lumotlar noto'g'ri"
+      required: [error]
+
+    OrderStatus:
+      type: string
+      enum: [new, accepted, ready, on_way, done, cancelled]
+      description: Buyurtma holati
+
+    PaymentMethod:
+      type: string
+      enum: [cash, click, card]
+
+    OrderType:
+      type: string
+      enum: [delivery, pickup]
+
+    Shop:
+      type: object
+      properties:
+        name: { type: string, example: "GoGo Pizza Zafarobod" }
+        slogan: { type: string, example: "Hot • Fresh • Delicious" }
+        phone: { type: string, example: "+998 93 051 16 21" }
+        address: { type: string, example: "Zafarobod" }
+        workHours: { type: string, example: "10:00 – 23:00" }
+        deliveryFee: { type: integer, example: 5000 }
+        minOrder: { type: integer, example: 0 }
+        isOpen: { type: boolean, example: true }
+        instagram: { type: string, example: "" }
+        botUsername:
+          type: [string, "null"]
+          example: "gogopizza_bot"
+      required:
+        [name, slogan, phone, address, workHours, deliveryFee, minOrder, isOpen, instagram, botUsername]
+
+    Size:
+      type: object
+      properties:
+        label: { type: string, example: "30 sm" }
+        price: { type: integer, example: 45000 }
+      required: [label, price]
+
+    Product:
+      type: object
+      properties:
+        id: { type: string, example: "6630a1f4c2a1b2c3d4e5f601" }
+        name: { type: string, example: "Pepperoni" }
+        description: { type: string, example: "Achchiq kolbasa, mozzarella" }
+        image:
+          type: [string, "null"]
+          example: "https://res.cloudinary.com/demo/image/upload/w_600/pepperoni.jpg"
+        discountPercent: { type: integer, minimum: 0, maximum: 90, example: 0 }
+        sizes:
+          type: array
+          items: { $ref: "#/components/schemas/Size" }
+      required: [id, name, description, image, discountPercent, sizes]
+
+    Category:
+      type: object
+      properties:
+        id: { type: string, example: "6630a1f4c2a1b2c3d4e5f500" }
+        name: { type: string, example: "Pitsalar" }
+        emoji: { type: string, example: "🍕" }
+        products:
+          type: array
+          items: { $ref: "#/components/schemas/Product" }
+      required: [id, name, emoji, products]
+
+    MenuResponse:
+      type: object
+      properties:
+        shop:
+          # DB mavjud bo'lmaganda (degraded holat) null qaytishi mumkin.
+          anyOf:
+            - $ref: "#/components/schemas/Shop"
+            - type: "null"
+        categories:
+          type: array
+          items: { $ref: "#/components/schemas/Category" }
+      required: [shop, categories]
+
+    CreateOrderItem:
+      type: object
+      properties:
+        productId:
+          type: string
+          description: Mahsulot ID (MongoDB ObjectId)
+          example: "6630a1f4c2a1b2c3d4e5f601"
+        sizeIndex:
+          type: integer
+          minimum: 0
+          description: Mahsulot `sizes` massividagi tanlangan o'lcham indeksi
+          example: 1
+        qty:
+          type: integer
+          minimum: 1
+          maximum: 50
+          example: 2
+      required: [productId, sizeIndex, qty]
+
+    CreateOrderRequest:
+      type: object
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: { $ref: "#/components/schemas/CreateOrderItem" }
+        name: { type: string, minLength: 1, maxLength: 60, example: "Islom" }
+        phone:
+          type: string
+          pattern: '^\+?\d[\d\s-]{8,16}$'
+          example: "+998 93 051 16 21"
+        type: { $ref: "#/components/schemas/OrderType" }
+        address:
+          type: string
+          maxLength: 300
+          description: "`delivery` uchun manzil yoki `location` kerak"
+          example: "Zafarobod, Mustaqillik ko'chasi 12"
+        location:
+          type: object
+          properties:
+            lat: { type: number, minimum: -90, maximum: 90, example: 40.1 }
+            lng: { type: number, minimum: -180, maximum: 180, example: 67.8 }
+          required: [lat, lng]
+        comment: { type: string, maxLength: 300, example: "Qo'ng'iroq qiling" }
+        payment: { $ref: "#/components/schemas/PaymentMethod" }
+      required: [items, name, phone, type, payment]
+
+    CreateOrderResponse:
+      type: object
+      properties:
+        id: { type: string, example: "6630b2e5d3f1a2b3c4d5e6f7" }
+        number: { type: integer, example: 1042 }
+        total: { type: integer, example: 95000 }
+        token:
+          type: string
+          description: Saytdan kuzatish uchun maxfiy token (16 hex belgi)
+          example: "a1b2c3d4e5f60718"
+      required: [id, number, total]
+
+    OrderItemSummary:
+      type: object
+      properties:
+        name: { type: string, example: "Pepperoni" }
+        size: { type: string, example: "30 sm" }
+        qty: { type: integer, example: 2 }
+      required: [name, size, qty]
+
+    OrderSummary:
+      type: object
+      properties:
+        id: { type: string }
+        number: { type: integer, example: 1042 }
+        status: { $ref: "#/components/schemas/OrderStatus" }
+        total: { type: integer, example: 95000 }
+        type: { $ref: "#/components/schemas/OrderType" }
+        createdAt: { type: string, format: date-time }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/OrderItemSummary" }
+      required: [id, number, status, total, type, createdAt, items]
+
+    Profile:
+      type: [object, "null"]
+      properties:
+        name: { type: string, example: "Islom" }
+        phone: { type: string, example: "+998 93 051 16 21" }
+        address: { type: string, example: "Zafarobod" }
+
+    MyOrdersResponse:
+      type: object
+      properties:
+        profile: { $ref: "#/components/schemas/Profile" }
+        orders:
+          type: array
+          items: { $ref: "#/components/schemas/OrderSummary" }
+      required: [orders]
+
+    TrackOrdersRequest:
+      type: object
+      properties:
+        orders:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            properties:
+              id: { type: string, example: "6630b2e5d3f1a2b3c4d5e6f7" }
+              token:
+                type: string
+                pattern: '^[a-f0-9]{16}$'
+                example: "a1b2c3d4e5f60718"
+            required: [id, token]
+      required: [orders]
+
+    TrackOrdersResponse:
+      type: object
+      properties:
+        orders:
+          type: array
+          items: { $ref: "#/components/schemas/OrderSummary" }
+      required: [orders]

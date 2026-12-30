@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
+    "gen:api": "openapi-typescript public/openapi.yaml -o src/lib/api-types.ts",
     "bot:dev": "tsx scripts/bot-polling.ts"
   },
   "dependencies": {
@@ -29,6 +30,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "15.5.29",
+    "openapi-typescript": "^7.13.0",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5"

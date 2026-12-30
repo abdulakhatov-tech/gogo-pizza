@@ -1,0 +1,54 @@
+# GoGo Pizza — lokal to'liq muhit: ilova + MongoDB.
+# Ishga tushirish:  docker compose up --build
+# To'xtatish:       docker compose down   (ma'lumotni o'chirish: -v bilan)
+
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    # Mongo faqat compose tarmog'i ichida (app undan "mongo" nomi bilan foydalanadi).
+    # Host'dan ulanish kerak bo'lsa, quyidagini oching (lokal mongo bilan konflikt bermasin):
+    # ports:
+    #   - "27018:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      # Mongo javob berguncha kutamiz — ilova shundan keyin ishga tushadi.
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      # Host portni APP_PORT bilan o'zgartirish mumkin (band bo'lsa): APP_PORT=3001 docker compose up
+      - "${APP_PORT:-3000}:3000"
+    environment:
+      # Compose ichidagi mongo xizmatiga ulanadi (host nomi = xizmat nomi).
+      MONGODB_URI: mongodb://mongo:27017/gogo-pizza
+      # Qolgan maxfiy kalitlar .env dan olinadi (ixtiyoriy — menyu/buyurtma uchun shart emas).
+      BOT_TOKEN: ${BOT_TOKEN:-}
+      SESSION_SECRET: ${SESSION_SECRET:-dev-secret-change-me}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin}
+      NODE_ENV: production
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/menu').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  mongo-data:
