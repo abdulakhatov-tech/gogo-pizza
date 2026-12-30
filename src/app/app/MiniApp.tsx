@@ -407,7 +407,7 @@ export default function MiniApp() {
                   {discountCount > 0 && (
                     <button
                       onClick={() => { haptic(); setOnlyDiscount(true); window.scrollTo({ top: 0, behavior: "smooth" }); }}
-                      className="inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand/40 transition hover:-translate-y-0.5 hover:bg-brand-dark"
+                      className="inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-ink shadow-lg shadow-brand/40 transition hover:-translate-y-0.5 hover:bg-brand-dark"
                     >
                       🔥 Chegirmalar · {discountCount} ta
                     </button>
@@ -854,7 +854,7 @@ function FilterChip({ active, onClick, children }: { active: boolean; onClick: (
       onClick={onClick}
       className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold transition ${
         active
-          ? "border-brand bg-brand text-white shadow-md shadow-brand/30"
+          ? "border-brand bg-brand text-ink shadow-md shadow-brand/30"
           : "border-line bg-card text-white/70 hover:border-brand/40 hover:text-white"
       }`}
     >
@@ -891,10 +891,10 @@ function ProductCard({ product, emoji, inCart, onOpen, onQuickAdd }: {
         <Thumb src={product.image} emoji={emoji} className="aspect-square w-full transition-transform duration-300 group-hover:scale-[1.06]" />
         <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-80" />
         {inCart > 0 && (
-          <span className="absolute left-2 top-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-2 text-xs font-bold shadow-md shadow-brand/40">{inCart}</span>
+          <span className="absolute left-2 top-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-2 text-xs font-bold text-ink shadow-md shadow-brand/40">{inCart}</span>
         )}
         {discount > 0 && (
-          <span className="absolute right-2 top-2 rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-extrabold shadow-md shadow-red-500/40">🔥 −{discount}%</span>
+          <span className="absolute right-2 top-2 rounded-full bg-red-700 px-2 py-0.5 text-[11px] font-extrabold shadow-md shadow-red-500/40">🔥 −{discount}%</span>
         )}
       </div>
       <div className="flex flex-1 flex-col p-2.5 sm:p-3">
@@ -962,7 +962,7 @@ function ProductSheet({ product, emoji, onClose, onAdd, haptic, tg }: {
         <div className="relative">
           <Thumb src={product.image} emoji={emoji} emojiSize="text-7xl sm:text-8xl" className="aspect-[4/3] w-full md:aspect-auto md:h-full md:min-h-[420px]" />
           {discount > 0 && (
-            <span className="absolute left-3 top-3 rounded-full bg-red-500 px-2.5 py-1 text-xs font-extrabold shadow-md shadow-red-500/40">−{discount}%</span>
+            <span className="absolute left-3 top-3 rounded-full bg-red-700 px-2.5 py-1 text-xs font-extrabold shadow-md shadow-red-500/40">−{discount}%</span>
           )}
           <button onClick={onClose} className="absolute right-3 top-3 h-9 w-9 rounded-full bg-black/60 text-lg" aria-label="Yopish">✕</button>
         </div>

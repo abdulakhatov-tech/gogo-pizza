@@ -246,6 +246,16 @@ Xuddi shu image'ni AWS'da: CloudFormation [`infra/aws/ecs.yaml`](infra/aws/ecs.y
 (ALB + ECS service + task + CloudWatch), GitHub Actions `.github/workflows/deploy-aws.yml`.
 To'liq yo'riqnoma: [`docs/deploy-aws.md`](docs/deploy-aws.md).
 
+## Testlar — E2E + accessibility (Cypress + axe)
+
+- `npm run e2e` — Cypress headless (`cypress/e2e/`): buyurtma oqimi (web)
+  + WCAG tekshiruvi (`axe-core`). `CYPRESS_BASE_URL` bilan portni o'zgartirish mumkin.
+- `npm run e2e:open` — Cypress interaktiv rejimda.
+
+A11y testi `/app` va `/admin/login` sahifalarida `critical`/`serious` buzilishlarga
+yiqiladi. Shu test topgan **color-contrast** muammolari (brand tugmalar, discount
+badge'lar) tuzatildi.
+
 ## Keyingi qadamlar
 
 - [ ] Click/Payme orqali onlayn to'lov

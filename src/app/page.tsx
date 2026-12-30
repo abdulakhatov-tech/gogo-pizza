@@ -161,7 +161,7 @@ export default async function Home() {
                   )}
                   <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-80" />
                   {p.discountPercent > 0 && (
-                    <span className="absolute right-2 top-2 rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-extrabold shadow-md shadow-red-500/40">−{p.discountPercent}%</span>
+                    <span className="absolute right-2 top-2 rounded-full bg-red-700 px-2 py-0.5 text-[11px] font-extrabold shadow-md shadow-red-500/40">−{p.discountPercent}%</span>
                   )}
                 </div>
                 <div className="flex flex-1 flex-col p-2.5">
