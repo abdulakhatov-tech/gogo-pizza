@@ -6,6 +6,9 @@
 // xatosi sifatida chiqadi.
 
 import type { components, operations } from "./api-types";
+import type { OrderDraft } from "./ai/types";
+
+export type { OrderDraft } from "./ai/types";
 
 // ---- Spec'dan olingan qulay tip aliaslari ----
 export type Shop = components["schemas"]["Shop"];
@@ -82,4 +85,14 @@ export function trackOrders(body: TrackOrdersRequest): Promise<TrackOrdersRespon
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+}
+
+/** POST /ai/order — erkin matndan buyurtma qoralamasi (AI yordamchi) */
+export async function aiOrder(text: string): Promise<OrderDraft> {
+  const { draft } = await request<{ draft: OrderDraft }>("/ai/order", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+  });
+  return draft;
 }

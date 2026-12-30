@@ -7,8 +7,9 @@ import { getTg, TgWebApp } from "@/lib/telegram-webapp";
 import { discountedPrice, som, STATUS_LABEL } from "@/lib/format";
 import {
   getMenu, getMyOrders, createOrder, trackOrders,
-  type Shop, type Category, type Product, type OrderSummary,
+  type Shop, type Category, type Product, type OrderSummary, type OrderDraft,
 } from "@/lib/api-client";
+import AiOrderModal from "./AiOrderModal";
 
 // ---------- Tiplar ----------
 // Spec'dan generatsiya qilingan tiplar (`npm run gen:api`) — API bilan doim sinxron.
@@ -55,6 +56,7 @@ export default function MiniApp() {
   const [loadError, setLoadError] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [view, setView] = useState<View>("menu");
+  const [aiOpen, setAiOpen] = useState(false);
   const [sheet, setSheet] = useState<{ product: Product; emoji: string } | null>(null);
   const [activeCat, setActiveCat] = useState(""); // "" = Hammasi
   const [onlyDiscount, setOnlyDiscount] = useState(false);
@@ -235,6 +237,26 @@ export default function MiniApp() {
     haptic("medium");
     const p = productById.get(productId);
     if (p) showToast(`${p.name} savatga qo'shildi`);
+  };
+  // AI qoralamasini savatga qo'shadi (bitta yangilanishda — bitta toast).
+  const applyAiDraft = (draft: OrderDraft) => {
+    if (draft.items.length === 0) return;
+    setCart((c) => {
+      const next = [...c];
+      for (const it of draft.items) {
+        const i = next.findIndex((l) => l.productId === it.productId && l.sizeIndex === it.sizeIndex);
+        if (i === -1) next.push({ productId: it.productId, sizeIndex: it.sizeIndex, qty: it.qty });
+        else next[i] = { ...next[i], qty: next[i].qty + it.qty };
+      }
+      return next;
+    });
+    if (draft.type) setType(draft.type);
+    if (draft.address) setAddress(draft.address);
+    if (draft.comment) setComment(draft.comment);
+    setBump((b) => b + 1);
+    haptic("medium");
+    showToast(`${draft.items.length} ta mahsulot qo'shildi`);
+    setView("cart");
   };
   const changeQty = (productId: string, sizeIndex: number, delta: number) => {
     haptic();
@@ -421,6 +443,13 @@ export default function MiniApp() {
                   </button>
                 )}
               </div>
+              <button
+                type="button"
+                onClick={() => { haptic(); setAiOpen(true); }}
+                className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl border border-brand/40 bg-brand/10 py-2.5 text-sm font-bold text-brand transition hover:bg-brand/20"
+              >
+                ✨ AI bilan buyurtma
+              </button>
             </div>
 
             {/* Filtr chiplari: chegirma, narx, kategoriyalar */}
@@ -756,6 +785,8 @@ export default function MiniApp() {
           tg={tg}
         />
       )}
+
+      <AiOrderModal open={aiOpen} onClose={() => setAiOpen(false)} onApply={applyAiDraft} />
     </div>
   );
 }
